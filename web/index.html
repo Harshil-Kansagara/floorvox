@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FloorVox</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem">
+    <h1>FloorVox</h1>
+    <p>Voice agent for India's shop floors. Step 0: the service is running.</p>
+    <p id="health">Checking API...</p>
+    <script>
+      fetch("/api/health")
+        .then((r) => r.json())
+        .then((d) => {
+          document.getElementById("health").textContent =
+            "API: " + d.status + " (" + d.env + ")";
+        });
+    </script>
+  </body>
+</html>

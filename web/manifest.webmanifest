@@ -1,0 +1,9 @@
+{
+  "name": "FloorVox",
+  "short_name": "FloorVox",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#13294B",
+  "icons": []
+}

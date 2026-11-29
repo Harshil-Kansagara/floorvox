@@ -1,0 +1,40 @@
+# Architecture
+
+FloorVox is one Python service on Cloud Run that uses Gemini Live for voice, Firestore as its ledger,
+and a knowledge agent on Agent Runtime that is also published in the Gemini Enterprise app.
+
+## Data flow
+
+1. The supervisor's phone streams 16 kHz PCM audio over a WebSocket to the voice orchestrator.
+2. The orchestrator (ADK `run_live()`) talks to the Gemini Live API and calls tools.
+3. Tools read and write the mock plant systems (quality, maintenance, inventory, purchasing).
+4. Every write goes through the policy engine: propose → read-back → confirm → ledger (Firestore).
+5. The diagnosis step calls the knowledge agent, grounded in SOPs and past fixes via Agent Search.
+6. Plant heads ask the same knowledge agent questions in the Gemini Enterprise app.
+
+## Responsibility split
+
+| Gemini (agents) | Deterministic code | Human |
+|---|---|---|
+| Understands speech, fills fields, asks for missing data | Validates IDs, computes rates, applies rules | Confirms every write after read-back |
+| Explains rules and diagnosis with citations | Owns the lifecycle state machine and ledger | Approves purchases and corrective actions |
+| Decides close / reopen / escalate from measured results | Decides whether verification criteria are met | Can correct, reject or undo |
+
+## Code organisation (object-oriented layers)
+
+| Layer | Folder | Classes | Responsibility |
+|---|---|---|---|
+| Composition root | `app/core` | `FloorVoxApplication`, `Settings` | Builds the app, wires dependencies once |
+| Controllers | `app/api` | `HealthController`, `VoiceController`, … | HTTP / WebSocket only; no business logic |
+| Agents | `app/agents` | `VoiceOrchestrator`, `KnowledgeAgent`, `Reporter` | Build and configure ADK agents |
+| Tools | `app/tools` | `PlantToolkit` | Exposes service methods as agent-callable functions |
+| Domain services | `app/policy` | `PolicyEngine`, `ActionLedger`, `IncidentLifecycle` | Rules, two-phase commit, state machine |
+| Repositories | `app/plant` | `PlantRepository` (abstract) → `FirestorePlantRepository`, `InMemoryPlantRepository` | Data access behind an interface, swappable in tests |
+| Simulation | `app/sim` | `MachineSimulator`, `OutcomeVerifier` | Deterministic trends and verification |
+| Models | `app/models` | Pydantic models | Shared, validated data shapes |
+
+Rules: dependencies are passed into constructors (no globals); controllers call services, never
+repositories directly; agents reach the plant only through `tools/`.
+
+Note: ADK calls tools as plain functions. `PlantToolkit` is a class whose bound methods are handed to
+the agent, so tools stay object-oriented while matching ADK's interface.
