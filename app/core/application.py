@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.health import HealthController
 from app.core.config import Settings
+from app.core.logging import LoggingConfigurator
 
 logger = logging.getLogger("floorvox")
 
@@ -16,11 +17,20 @@ class FloorVoxApplication:
     
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        LoggingConfigurator(settings).configure()
         self._controllers = [HealthController(settings)]
     
     @asynccontextmanager
     async def _lifespan(self, _: FastAPI):
-        logger.info("FloorVox starting (env=%s)", self._settings.app_env)
+        logger.info(
+            "FloorVox starting",
+            extra={
+                "fields": {
+                    "env": self._settings.app_env,
+                    "model_location": self._settings.google_cloud_location,
+                }
+            },
+        )
         yield
         logger.info("FloorVox stopped")
     

@@ -105,7 +105,7 @@ Region used throughout: **`asia-south1` (Mumbai)**.
 | Cloud Logging API | Logs from Cloud Run |
 | Cloud Storage API | SOP documents |
 
-**Create the Firestore database** in Native mode, location `asia-south1`.
+**Create the Firestore database** `floorvox-db` (Standard edition, real-time updates on), location `asia-south1`.
 The location cannot be changed after creation.
 
 **Create the runtime service account** `floorvox-app` (IAM & Admin → Service Accounts) and grant it:
@@ -145,6 +145,26 @@ bash deploy/deploy_cloud_run.sh         # region asia-south1, service account fl
 
 The command prints the service URL. Opening it shows the FloorVox page with **API: ok (cloud)**.
 
+### 4. Check model availability for your project
+
+```bash
+uv run python -m scripts.platform_check            # optional: --wav my_hinglish.wav --repeats 3
+```
+
+Tries each Gemini Live and text model in each location, measures time to first audio, and saves
+spoken replies in Hinglish, Hindi and Gujarati to `spike_out/`. Put the recommended
+`LIVE_MODEL` and `GOOGLE_CLOUD_LOCATION` into `.env` and the deploy command.
+
+Results on the FloorVox project (1 Dec 2026, median of repeated runs from a home connection):
+
+| Model | Served from | Time to first audio |
+|---|---|---|
+| `gemini-3.8-live` | `asia-south1`, `us-central1` | ~690 ms (asia-south1), ~1,380 ms (us-central1) |
+| `gemini-live-2.5-flash-native-audio` (fallback) | `us-central1` | ~1,170–4,130 ms |
+| `gemini-3.8-flash` (text) | `global` | — |
+
+Full results and findings: [docs/benchmarks/step1-platform-check.md](docs/benchmarks/step1-platform-check.md).
+
 ### Common commands
 
 | Task | Command |
@@ -161,13 +181,21 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 
 | Variable | Description | Example |
 |---|---|---|
-| `GOOGLE_CLOUD_PROJECT` | Google Cloud project ID | `floorvox` |
-| `GOOGLE_CLOUD_LOCATION` | Region for Gemini / Vertex AI calls | `asia-south1` |
-| `LIVE_MODEL` | Gemini Live model ID | set after platform check |
-| `TEXT_MODEL` | Gemini text model ID | set after platform check |
-| `FIRESTORE_DATABASE` | Firestore database name | `(default)` |
+| `GOOGLE_CLOUD_PROJECT` | Google Cloud project ID | `floorvox-demo` |
+| `GOOGLE_CLOUD_LOCATION` | Location for Gemini Live calls | `asia-south1` |
+| `LIVE_MODEL` | Gemini Live model ID | `gemini-3.8-live` |
+| `TEXT_MODEL` | Gemini text model ID | `gemini-3.8-flash` |
+| `TEXT_MODEL_LOCATION` | Location for text model calls | `global` |
+| `FIRESTORE_DATABASE` | Firestore database ID | `floorvox-db` |
+| `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
 | `PORT` | HTTP port | `8080` |
+
+## Observability
+
+Logs go to stdout only, never to files. Locally they are readable lines; on Cloud Run they are
+structured JSON that Cloud Logging indexes (`severity`, `message` plus fields such as `incident_id`
+and `latency_ms`). View them under Cloud Run → floorvox → Logs.
 
 ## Project structure
 
@@ -188,8 +216,8 @@ floorvox/
 ├── eval/                 # Evaluation harness and measured results
 ├── tests/                # Unit and integration tests
 ├── deploy/               # Deployment scripts
-├── scripts/              # Developer utilities
-└── docs/                 # Specification, architecture, ADRs, screenshots
+├── scripts/              # Developer utilities (platform check)
+└── docs/                 # Specification, architecture, ADRs, benchmarks, screenshots
 ```
 
 ## Safety

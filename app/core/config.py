@@ -1,24 +1,24 @@
-"""Application settings.
-
-Loaded from environment variables. Locally they come from `.env`; on Cloud Run they are set as
-service environment variables (secrets via Secret Manager), so no `.env` file is deployed.
-"""
-
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Always read the .env at the repo root, whichever folder the command is run from.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     """Typed, validated configuration for the whole service."""
     
-    model_config = SettingsConfigDict(my_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(my_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
     
     app_env: str = "local"
     port: int = 8080
     google_cloud_project: str = ""
-    google_cloud_location: str = "us-central1"
-    live_model: str = ""
-    text_model: str = ""
-    firestore_database: str = "(default)"
+    log_level: str = "INFO"
+    google_cloud_location: str = "asia-south1"
+    live_model: str = "gemini-3.8-live"
+    text_model: str = "gemini-3.8-flash"
+    text_model_location: str = "global"
+    firestore_database: str = "floorvox-db"
     
     @property
     def is_cloud(self) -> bool:
