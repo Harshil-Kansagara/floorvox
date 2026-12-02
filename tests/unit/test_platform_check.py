@@ -5,41 +5,43 @@ from google.genai import types
 
 from scripts import platform_check as pc
 
+
 class FakeSession:
     def __init__(self) -> None:
         self.sent: list[dict] = []
-        
+
     async def send_realtime_input(self, **kwargs) -> None:
         self.sent.append(kwargs)
-    
+
     async def receive(self):
         yield types.LiveServerMessage(
-            server_content = types.LiveServerContent(
-                output_transcription = types.Transcription(text="45 reject, hold karun?"),
+            server_content=types.LiveServerContent(
+                output_transcription=types.Transcription(text="45 reject, hold karun?"),
                 model_turn=types.Content(
                     parts=[
                         types.Part(
-                            inline_data=types.Blob(data=b"\x00\x01"*2400, mime_type="audio/pcm")
+                            inline_data=types.Blob(data=b"\x00\x01" * 2400, mime_type="audio/pcm")
                         )
                     ]
-                )
+                ),
             )
         )
         yield types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True))
-        
+
 
 class FakeFactory:
     def __init__(self) -> None:
         self.session = FakeSession()
-        
+
     def create(self, location: str):
         session = self.session
-        
+
         @asynccontextmanager
         async def connect(model, config):
             yield session
-            
+
         return SimpleNamespace(aio=SimpleNamespace(live=SimpleNamespace(connect=connect)))
+
 
 async def test_live_probe_records_audio_and_transcript(tmp_path, monkeypatch):
     monkeypatch.setattr(pc, "OUT_DIR", tmp_path)

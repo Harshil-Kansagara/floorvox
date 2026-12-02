@@ -1,10 +1,11 @@
-from datetime import UTC, datetime
 import json
 import logging
 import sys
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import Settings
+
 
 class CloudJsonFormatter(logging.Formatter):
     """Formats a record as structured JSON for Cloud Logging."""
@@ -52,3 +53,5 @@ class LoggingConfigurator:
             uv_logger = logging.getLogger(name)
             uv_logger.handlers.clear()
             uv_logger.propagate = True
+        # httpx logs every HTTP request at INFO; FloorVox logs the ERP actions that matter itself.
+        logging.getLogger("httpx").setLevel(logging.WARNING)

@@ -37,6 +37,22 @@ async function refreshLatency() {
   }
 }
 
+async function refreshErp() {
+  try {
+    const erp = await (await fetch("/api/health/erp")).json();
+    const label = erp.backend === "erpnext" ? "ERPNext" : "Demo ERP (offline)";
+    $("erp-name").textContent = erp.company ? `${label} · ${erp.company}` : label;
+    $("erp-name").title = erp.error || erp.url || "";
+    $("erp-state").textContent = erp.connected ? "Live" : "Offline";
+    $("erp-dot").className = `h-2 w-2 rounded-full ${erp.connected ? "bg-on-tertiary-container" : "bg-error"}`;
+    $("erp-chip").className = `flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-label-sm uppercase ${
+      erp.connected ? "bg-surface-container text-on-tertiary-container" : "bg-error-container text-on-error-container"
+    }`;
+  } catch {
+    $("erp-name").textContent = "ERP status unavailable";
+  }
+}
+
 function bindLanguageTabs() {
   document.querySelectorAll(".lang-tab").forEach((tab) =>
     tab.addEventListener("click", () => {
@@ -58,5 +74,7 @@ function bindLanguageTabs() {
 showShift();
 bindLanguageTabs();
 refreshLatency();
+refreshErp();
 setInterval(refreshLatency, 5000);
+setInterval(refreshErp, 30_000);
 setInterval(showShift, 60_000);

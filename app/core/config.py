@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Always read the .env at the repo root, whichever folder the command is run from.
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     live_vad_silence_ms: int = 800
     live_vad_end_sensitivity: str = "HIGH" # HIGH ends turns sooner, LOW waits longer
     live_voice: str = ""  # optional prebuilt voice name; empty uses the model default
+
+    # ERPNext. Locally from .env; on Cloud Run the key and secret come from Secret Manager.
+    erpnext_url: str = ""
+    erpnext_api_key: SecretStr = SecretStr("")
+    erpnext_api_secret: SecretStr = SecretStr("")
+    erpnext_company: str = ""  # empty = the site's first company
 
     @property
     def is_cloud(self) -> bool:

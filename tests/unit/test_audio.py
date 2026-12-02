@@ -82,3 +82,11 @@ def test_speech_segments_split_on_real_pauses_only() -> None:
     assert len(segments) == 2
     assert segments[0] == pytest.approx((0.5, 2.1), abs=0.06)
     assert segments[1] == pytest.approx((2.85, 3.85), abs=0.06)
+
+
+def test_quiet_speaker_tail_still_counts_as_speech() -> None:
+    tracker = EnergyEndTracker()
+    tracker.feed(tone(0.04, 800), arrived_at=1.0)  # a soft voice, peak level ~570
+    assert tracker.feed(tone(0.04, 120), arrived_at=1.04)  # its quiet last syllable
+    assert not tracker.feed(silence(0.04), arrived_at=1.08)
+    assert tracker.last_voice_at == 1.04

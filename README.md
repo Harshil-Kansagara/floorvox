@@ -187,6 +187,32 @@ report, and for the first reply when FloorVox answered a pause mid-report. It al
 server's own measurement and how long Gemini waited before deciding the turn was over. Results are saved to `eval/results/`. See
 [ADR 0005](docs/adr/0005-measure-latency-from-end-of-speech.md) for how latency is defined.
 
+### 6. Connect ERPNext
+
+FloorVox reads stock and writes stock moves, purchase requests and machine status in ERPNext
+(tested on v16). Without ERPNext settings it runs against a built-in demo plant instead.
+
+1. In ERPNext, create a user for FloorVox (e.g. `floorvox-api@example.com`, no welcome email) with
+   the roles **Stock Manager, Item Manager, Purchase User, Manufacturing Manager, Manufacturing
+   User, Quality Manager, Maintenance User**. Not System Manager.
+2. Open the user → **Settings → API Access → Generate Keys** and copy the secret (shown once).
+3. Put `ERPNEXT_URL`, `ERPNEXT_API_KEY` and `ERPNEXT_API_SECRET` in `.env`, then:
+
+```bash
+uv run python -m scripts.erpnext_check          # read-only: access and document fields
+uv run python -m scripts.seed_erpnext --check   # what the demo plant seed would create
+uv run python -m scripts.seed_erpnext           # create it (safe to rerun)
+```
+
+4. For Cloud Run, store the key and secret in Secret Manager (the deploy script reads them):
+
+```bash
+printf '%s' '<api-key>'    | gcloud secrets create erpnext-api-key --data-file=-
+printf '%s' '<api-secret>' | gcloud secrets create erpnext-api-secret --data-file=-
+```
+
+How FloorVox actions map to ERPNext documents: [ADR 0006](docs/adr/0006-erpnext-integration.md).
+
 ### Common commands
 
 | Task | Command |
@@ -213,6 +239,9 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | `LIVE_VAD_END_SENSITIVITY` | `HIGH` ends turns sooner, `LOW` waits longer | `HIGH` |
 | `LIVE_VOICE` | Optional prebuilt voice name | *(model default)* |
 | `FIRESTORE_DATABASE` | Firestore database ID | `floorvox-db` |
+| `ERPNEXT_URL` | ERPNext site (empty = built-in demo plant) | `https://your-site.frappe.cloud` |
+| `ERPNEXT_API_KEY` / `ERPNEXT_API_SECRET` | FloorVox API user's keys (Secret Manager on Cloud Run) | — |
+| `ERPNEXT_COMPANY` | Company to use (empty = the site's first) | — |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
 | `PORT` | HTTP port | `8080` |
@@ -239,7 +268,8 @@ floorvox/
 │   ├── voice/            # Live session bridge, turn-taking config, latency measurement
 │   ├── tools/            # Functions the agents may call (thin wrappers over services)
 │   ├── policy/           # Rules engine, two-phase-commit ledger, incident lifecycle
-│   ├── plant/            # Mock plant systems: quality, maintenance, inventory, purchasing
+│   ├── erp/              # ERP gateway: ERPNext adapter, in-memory demo plant
+│   ├── plant/            # FloorVox's own records (incidents, work orders) in Firestore
 │   ├── sim/              # Machine trend simulator and outcome verifier
 │   └── models/           # Pydantic schemas
 ├── web/                  # Progressive web app: voice screen (index) and action log (console)
@@ -253,9 +283,10 @@ floorvox/
 
 ## Safety
 
-FloorVox never connects to real machines, PLCs or industrial networks. All actions run against mock
-plant systems and a simulator, every consequential write requires human confirmation, and safety
-instructions are only ever quoted from the plant's own SOPs.
+FloorVox never connects to real machines, PLCs or industrial networks. Machine status is a record in
+the ERP, not a command to the machine. Stock, purchasing and machine records go to ERPNext through a
+least-privilege API user, every consequential write requires human confirmation and can be undone,
+and safety instructions are only ever quoted from the plant's own SOPs.
 
 ## Acknowledgements
 

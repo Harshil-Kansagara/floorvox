@@ -12,6 +12,7 @@ LIVE_MODEL_LOCATION=${LIVE_MODEL_LOCATION:-asia-south1}  # Step 1 result
 TEXT_MODEL=${TEXT_MODEL:-gemini-3.8-flash}
 TEXT_MODEL_LOCATION=${TEXT_MODEL_LOCATION:-global}       # Step 1 result
 LIVE_VAD_SILENCE_MS=${LIVE_VAD_SILENCE_MS:-800}          # Step 2 result
+ERPNEXT_URL=${ERPNEXT_URL:-https://floorvox-dev.m.frappe.cloud}  # Step 3: ERPNext site
 
 # --timeout 3600: a voice session is one long WebSocket request (Cloud Run maximum is 60 min).
 # --session-affinity: a reconnecting browser lands on the same instance where possible.
@@ -23,4 +24,5 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --timeout 3600 \
   --session-affinity \
-  --set-env-vars "APP_ENV=cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIRESTORE_DATABASE=${FIRESTORE_DATABASE},LIVE_MODEL=${LIVE_MODEL},LIVE_MODEL_LOCATION=${LIVE_MODEL_LOCATION},TEXT_MODEL=${TEXT_MODEL},TEXT_MODEL_LOCATION=${TEXT_MODEL_LOCATION},LIVE_VAD_SILENCE_MS=${LIVE_VAD_SILENCE_MS}"
+  --set-secrets "ERPNEXT_API_KEY=erpnext-api-key:latest,ERPNEXT_API_SECRET=erpnext-api-secret:latest" \
+  --set-env-vars "APP_ENV=cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIRESTORE_DATABASE=${FIRESTORE_DATABASE},LIVE_MODEL=${LIVE_MODEL},LIVE_MODEL_LOCATION=${LIVE_MODEL_LOCATION},TEXT_MODEL=${TEXT_MODEL},TEXT_MODEL_LOCATION=${TEXT_MODEL_LOCATION},LIVE_VAD_SILENCE_MS=${LIVE_VAD_SILENCE_MS},ERPNEXT_URL=${ERPNEXT_URL}"
