@@ -8,7 +8,7 @@ Gemini models are served only from some locations, and each model can differ.
 
 ## Decision
 Separate settings for the Cloud Run / Firestore region (`asia-south1`, fixed), the Live model
-location (`GOOGLE_CLOUD_LOCATION`) and the text model location (`TEXT_MODEL_LOCATION`), chosen by
+location (`LIVE_MODEL_LOCATION`) and the text model location (`TEXT_MODEL_LOCATION`), chosen by
 the Step 1 platform check (`scripts/platform_check.py`).
 
 Step 1 (1 Dec 2026) found `gemini-3.8-live` served in `asia-south1` with a median of ~690 ms to

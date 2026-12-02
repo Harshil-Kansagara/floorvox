@@ -1,0 +1,51 @@
+"""Voice WebSocket and latency metrics endpoints."""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
+
+from app.models.latency import LatencySummary
+from app.voice.latency import LatencyRecorder
+from app.voice.runner import LiveAgentRunner
+from app.voice.session import VoiceSession
+
+logger = logging.getLogger("floorvox.voice")
+
+
+class VoiceController:
+    """Exposes WS /ws/voice: one WebSocket per supervisor conversation."""
+
+    def __init__(self, runner: LiveAgentRunner, recorder: LatencyRecorder) -> None:
+        self._runner = runner
+        self._recorder = recorder
+        self.router = APIRouter(tags=["voice"])
+        self.router.add_api_websocket_route("/ws/voice", self.voice)
+
+    async def voice(self, websocket: WebSocket) -> None:
+        await websocket.accept()
+        logger.info("Voice session opened")
+        try:
+            await VoiceSession(websocket, self._runner, self._recorder).run()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            if websocket.client_state == WebSocketState.CONNECTED:
+                with contextlib.suppress(Exception):
+                    await websocket.close()
+            logger.info("Voice session closed")
+
+
+class MetricsController:
+    """Exposes GET /api/metrics/latency: p50/p95 of recent turns on this instance."""
+
+    def __init__(self, recorder: LatencyRecorder) -> None:
+        self._recorder = recorder
+        self.router = APIRouter(prefix="/api/metrics", tags=["metrics"])
+        self.router.add_api_route("/latency", self.latency, methods=["GET"])
+
+    def latency(self) -> LatencySummary:
+        return self._recorder.summary()

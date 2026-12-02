@@ -1,0 +1,215 @@
+{
+  "url": "wss://floorvox-2upk3k3n2a-el.a.run.app/ws/voice",
+  "wav": "audio-samples\\my_hinglish.wav",
+  "speech_segments": [
+    [
+      1.05,
+      2.65
+    ],
+    [
+      2.8,
+      3.05
+    ],
+    [
+      3.2,
+      5.2
+    ],
+    [
+      5.4,
+      5.65
+    ],
+    [
+      5.8,
+      6.35
+    ],
+    [
+      7.1,
+      8.7
+    ]
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "full_reply_ms": 961,
+      "first_reply_ms": 961,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1020
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 2,
+      "full_reply_ms": 956,
+      "first_reply_ms": 956,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1019
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 pieces reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 3,
+      "full_reply_ms": 955,
+      "first_reply_ms": 955,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1027
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 4,
+      "full_reply_ms": 951,
+      "first_reply_ms": 951,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1022
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 5,
+      "full_reply_ms": 952,
+      "first_reply_ms": 952,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1021
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 6,
+      "full_reply_ms": 943,
+      "first_reply_ms": 943,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1001
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 7,
+      "full_reply_ms": 944,
+      "first_reply_ms": 944,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1019
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 8,
+      "full_reply_ms": 965,
+      "first_reply_ms": 965,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1024
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 9,
+      "full_reply_ms": 944,
+      "first_reply_ms": 944,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1008
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    },
+    {
+      "run": 10,
+      "full_reply_ms": 954,
+      "first_reply_ms": 954,
+      "split": false,
+      "interruptions": 0,
+      "server_ms": [
+        1023
+      ],
+      "vad_wait_ms": [],
+      "heard": "CNC-3 पे बैच B-217 में 40 पीस रिजेक्ट हैं। 45 चेटर मार्क्स आ रहे हैं।",
+      "said": [
+        "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?"
+      ],
+      "error": ""
+    }
+  ],
+  "summary": {
+    "full_reply": {
+      "count": 10,
+      "p50_ms": 952,
+      "p95_ms": 965
+    },
+    "first_reply": {
+      "count": 10,
+      "p50_ms": 952,
+      "p95_ms": 965
+    },
+    "server": {
+      "count": 10,
+      "p50_ms": 1020,
+      "p95_ms": 1027
+    },
+    "vad_wait": {
+      "count": 0,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "split_runs": 0
+  }
+}

@@ -13,5 +13,5 @@ eval/results/*.csv
 .DS_Store
 .idea/
 .vscode/
-audio-samples/
 spike_out/
+audio-samples/

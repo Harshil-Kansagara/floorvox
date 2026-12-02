@@ -33,6 +33,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
+    "websockets>=15.0.1",
 ]
 
 [tool.ruff]
@@ -44,4 +45,9 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+  # Starlette suggests httpx2 for its TestClient; httpx still works and is what FastAPI documents.
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 asyncio_mode = "auto"

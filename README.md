@@ -136,6 +136,13 @@ gcloud auth application-default login   # local credentials for Google Cloud
 uv run floorvox                         # http://localhost:8080
 ```
 
+Open http://localhost:8080, tap **Boliye**, allow the microphone and speak, for example
+"CNC-3 pe batch B-217 mein 45 piece reject, chatter marks." FloorVox reads the facts back and asks
+for confirmation. Each reply shows its reply time, and the dock shows it measured on the phone
+and on the server. The plant lead's action log is at http://localhost:8080/console.html.
+Browsers allow the microphone on `localhost` and on HTTPS only, so to try it on a phone use the
+Cloud Run URL.
+
 ### 3. Deploy to Cloud Run
 
 ```bash
@@ -143,7 +150,8 @@ gcloud config set project <your-project-id>
 bash deploy/deploy_cloud_run.sh         # region asia-south1, service account floorvox-app
 ```
 
-The command prints the service URL. Opening it shows the FloorVox page with **API: ok (cloud)**.
+The command prints the service URL. Open it on a phone, tap **Start** and talk. Voice sessions are
+long-lived WebSockets, so the script sets a 60-minute request timeout and session affinity.
 
 ### 4. Check model availability for your project
 
@@ -153,7 +161,7 @@ uv run python -m scripts.platform_check            # optional: --wav my_hinglish
 
 Tries each Gemini Live and text model in each location, measures time to first audio, and saves
 spoken replies in Hinglish, Hindi and Gujarati to `spike_out/`. Put the recommended
-`LIVE_MODEL` and `GOOGLE_CLOUD_LOCATION` into `.env` and the deploy command.
+`LIVE_MODEL` and `LIVE_MODEL_LOCATION` into `.env` and the deploy command.
 
 Results on the FloorVox project (1 Dec 2026, median of repeated runs from a home connection):
 
@@ -164,6 +172,20 @@ Results on the FloorVox project (1 Dec 2026, median of repeated runs from a home
 | `gemini-3.8-flash` (text) | `global` | — |
 
 Full results and findings: [docs/benchmarks/step1-platform-check.md](docs/benchmarks/step1-platform-check.md).
+Voice latency through the deployed service: [docs/benchmarks/step2-latency.md](docs/benchmarks/step2-latency.md).
+
+### 5. Measure reply latency
+
+```bash
+uv run python -m scripts.latency_probe --url wss://<service-url-host>/ws/voice \
+    --wav audio-samples/my_hinglish.wav --runs 10
+```
+
+Streams a 16 kHz recording into the voice endpoint in real time, like a phone, and reports p50/p95
+of **end of speech → first reply audio** as seen by the client (network included): after the full
+report, and for the first reply when FloorVox answered a pause mid-report. It also reports the
+server's own measurement and how long Gemini waited before deciding the turn was over. Results are saved to `eval/results/`. See
+[ADR 0005](docs/adr/0005-measure-latency-from-end-of-speech.md) for how latency is defined.
 
 ### Common commands
 
@@ -182,10 +204,14 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | Variable | Description | Example |
 |---|---|---|
 | `GOOGLE_CLOUD_PROJECT` | Google Cloud project ID | `floorvox-demo` |
-| `GOOGLE_CLOUD_LOCATION` | Location for Gemini Live calls | `asia-south1` |
+| `LIVE_MODEL_LOCATION` | Location for Gemini Live calls | `asia-south1` |
 | `LIVE_MODEL` | Gemini Live model ID | `gemini-3.8-live` |
 | `TEXT_MODEL` | Gemini text model ID | `gemini-3.8-flash` |
 | `TEXT_MODEL_LOCATION` | Location for text model calls | `global` |
+| `LIVE_LANGUAGES` | Language hints for transcription (empty = auto-detect) | `hi-IN,gu-IN,en-IN` |
+| `LIVE_VAD_SILENCE_MS` | Silence before a turn ends ([why 800](docs/benchmarks/step2-latency.md)) | `800` |
+| `LIVE_VAD_END_SENSITIVITY` | `HIGH` ends turns sooner, `LOW` waits longer | `HIGH` |
+| `LIVE_VOICE` | Optional prebuilt voice name | *(model default)* |
 | `FIRESTORE_DATABASE` | Firestore database ID | `floorvox-db` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
@@ -194,8 +220,12 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 ## Observability
 
 Logs go to stdout only, never to files. Locally they are readable lines; on Cloud Run they are
-structured JSON that Cloud Logging indexes (`severity`, `message` plus fields such as `incident_id`
-and `latency_ms`). View them under Cloud Run → floorvox → Logs.
+structured JSON that Cloud Logging indexes (`severity`, `message` plus fields). View them under
+Cloud Run → floorvox → Logs.
+
+Every voice turn logs a `turn_latency` line with `ms` and `source`, so p50/p95 can be charted across
+instances with a log-based metric. Recent turns on one instance are also served at
+`GET /api/metrics/latency`.
 
 ## Project structure
 
@@ -205,19 +235,20 @@ floorvox/
 │   ├── main.py           # Entry point (`uv run floorvox`)
 │   ├── core/             # Settings, application factory, logging, clients
 │   ├── api/              # HTTP and WebSocket controllers
-│   ├── agents/           # ADK agents: voice orchestrator, knowledge, reporter
+│   ├── agents/           # ADK agents and their prompts (Markdown)
+│   ├── voice/            # Live session bridge, turn-taking config, latency measurement
 │   ├── tools/            # Functions the agents may call (thin wrappers over services)
 │   ├── policy/           # Rules engine, two-phase-commit ledger, incident lifecycle
 │   ├── plant/            # Mock plant systems: quality, maintenance, inventory, purchasing
 │   ├── sim/              # Machine trend simulator and outcome verifier
 │   └── models/           # Pydantic schemas
-├── web/                  # Progressive web app (voice screen + action log)
+├── web/                  # Progressive web app: voice screen (index) and action log (console)
 ├── seed/                 # Demo plant data, synthetic SOPs and past fixes
 ├── eval/                 # Evaluation harness and measured results
 ├── tests/                # Unit and integration tests
 ├── deploy/               # Deployment scripts
-├── scripts/              # Developer utilities (platform check)
-└── docs/                 # Specification, architecture, ADRs, benchmarks, screenshots
+├── scripts/              # Developer utilities (platform check, latency probe)
+└── docs/                 # Specification, architecture, ADRs, benchmarks, design system
 ```
 
 ## Safety

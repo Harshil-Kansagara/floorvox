@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
 # Build from source and deploy FloorVox to Cloud Run.
 # Usage: bash deploy/deploy_cloud_run.sh   (uses the active gcloud project)
+# Override any value: LIVE_MODEL_LOCATION=us-central1 bash deploy/deploy_cloud_run.sh
 set -euo pipefail
 PROJECT_ID=$(gcloud config get-value project)
 SERVICE=${SERVICE:-floorvox}
-REGION=${REGION:-asia-south1}
+REGION=${REGION:-asia-south1}                          # Cloud Run + Firestore
+FIRESTORE_DATABASE=${FIRESTORE_DATABASE:-floorvox-db}
+LIVE_MODEL=${LIVE_MODEL:-gemini-3.8-live}
+LIVE_MODEL_LOCATION=${LIVE_MODEL_LOCATION:-asia-south1}  # Step 1 result
+TEXT_MODEL=${TEXT_MODEL:-gemini-3.8-flash}
+TEXT_MODEL_LOCATION=${TEXT_MODEL_LOCATION:-global}       # Step 1 result
+LIVE_VAD_SILENCE_MS=${LIVE_VAD_SILENCE_MS:-800}          # Step 2 result
 
+# --timeout 3600: a voice session is one long WebSocket request (Cloud Run maximum is 60 min).
+# --session-affinity: a reconnecting browser lands on the same instance where possible.
 gcloud run deploy "$SERVICE" \
   --source . \
+  --project "$PROJECT_ID" \
   --region "$REGION" \
   --service-account "floorvox-app@${PROJECT_ID}.iam.gserviceaccount.com" \
   --allow-unauthenticated \
-  --set-env-vars "APP_ENV=cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID}"
+  --timeout 3600 \
+  --session-affinity \
+  --set-env-vars "APP_ENV=cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIRESTORE_DATABASE=${FIRESTORE_DATABASE},LIVE_MODEL=${LIVE_MODEL},LIVE_MODEL_LOCATION=${LIVE_MODEL_LOCATION},TEXT_MODEL=${TEXT_MODEL},TEXT_MODEL_LOCATION=${TEXT_MODEL_LOCATION},LIVE_VAD_SILENCE_MS=${LIVE_VAD_SILENCE_MS}"

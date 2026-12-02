@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import time
+from collections.abc import Callable
+
+from fastapi import WebSocket
+from google.adk.agents import LiveRequestQueue
+from google.adk.events import Event
+from google.genai import types
+
+from app.voice.audio import IN_MIME, AudioClock, EnergyEndTracker, parse_duration
+from app.voice.latency import LatencyRecorder, TurnTimer
+from app.voice.runner import LiveAgentRunner
+
+logger = logging.getLogger("floorvox.voice")
+
+
+class VoiceSession:
+    """Runs two loops until either side ends: upstream (mic to agent), downstream (agent to ear)."""
+
+    def __init__(
+        self,
+        websocket: WebSocket,
+        runner: LiveAgentRunner,
+        recorder: LatencyRecorder,
+        user_id: str = "supervisor",
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self._ws = websocket
+        self._runner = runner
+        self._recorder = recorder
+        self._user_id = user_id
+        self._now = clock
+        self._audio_clock = AudioClock()
+        self._energy = EnergyEndTracker()
+        self._turn = TurnTimer()
+
+    async def run(self) -> None:
+        queue = LiveRequestQueue()
+        await self._ws.send_json({"type": "ready"})
+        upstream = asyncio.create_task(self._upstream(queue), name="voice-upstream")
+        downstream = asyncio.create_task(self._downstream(queue), name="voice-downstream")
+        tasks = {upstream, downstream}
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                if not task.cancelled() and task.exception():
+                    error = task.exception()
+                    logger.error("Voice session failed: %s", error, exc_info=error)
+                    await self._safe_send({"type": "error", "message": str(error)[:200]})
+        finally:
+            # Runs on normal end and when the server cancels this session (shutdown, client
+            # gone), so neither loop outlives the WebSocket and the Live connection is closed.
+            queue.close()
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    # Browser -> agent
+
+    async def _upstream(self, queue: LiveRequestQueue) -> None:
+        while True:
+            message = await self._ws.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            if message.get("bytes"):
+                self._on_audio(queue, message["bytes"])
+            elif message.get("text"):
+                self._on_control(queue, json.loads(message["text"]))
+
+    def _on_audio(self, queue: LiveRequestQueue, chunk: bytes) -> None:
+        now = self._now()
+        self._audio_clock.add(len(chunk), now)
+        self._energy.feed(chunk, now)
+        queue.send_realtime(types.Blob(data=chunk, mime_type=IN_MIME))
+
+    def _on_control(self, queue: LiveRequestQueue, message: dict) -> None:
+        kind = message.get("type")
+        if kind == "text" and message.get("text", "").strip():
+            self._turn.reset()
+            self._turn.text_sent(self._now())
+            queue.send_content(
+                types.Content(role="user", parts=[types.Part(text=message["text"].strip())])
+            )
+        elif kind == "audio_end":
+            queue.send_audio_stream_end()
+
+    # Agent -> browser
+
+    async def _downstream(self, queue: LiveRequestQueue) -> None:
+        events = self._runner.stream(queue, self._user_id)
+        try:
+            async for event in events:
+                await self._on_event(event)
+        finally:
+            await events.aclose()  # close the Live connection now, not when garbage-collected
+        await self._safe_send({"type": "session_end"})
+
+    async def _on_event(self, event: Event) -> None:
+        if event.error_code:
+            await self._ws.send_json(
+                {"type": "error", "message": event.error_message or event.error_code}
+            )
+        if event.voice_activity:
+            self._on_voice_activity(event.voice_activity)
+        if event.input_transcription and event.input_transcription.text:
+            await self._send_transcript("heard", event.input_transcription)
+        # Reply audio goes out before its transcript: the ear is waiting, the screen is not.
+        for part in (event.content.parts or []) if event.content else []:
+            blob = part.inline_data
+            if blob and blob.data and (blob.mime_type or "").startswith("audio/"):
+                await self._on_reply_audio(blob.data)
+        if event.output_transcription and event.output_transcription.text:
+            await self._send_transcript("said", event.output_transcription)
+        if event.interrupted:
+            self._turn.reset()
+            await self._ws.send_json({"type": "interrupted"})
+        if event.turn_complete:
+            self._turn.reset()
+            await self._ws.send_json({"type": "turn_complete"})
+        if event.go_away:
+            await self._ws.send_json({"type": "go_away"})
+
+    def _on_voice_activity(self, activity: types.VoiceActivity) -> None:
+        kind = activity.voice_activity_type
+        if kind == types.VoiceActivityType.ACTIVITY_START:
+            self._turn.reset()
+        elif kind == types.VoiceActivityType.ACTIVITY_END:
+            offset = parse_duration(activity.audio_offset)
+            decided_at = self._audio_clock.time_at(offset) if offset is not None else None
+            speech_end_at = (
+                self._energy.last_voice_before(decided_at) if decided_at is not None else None
+            )
+            self._turn.vad_end(decided_at, speech_end_at)
+
+    async def _on_reply_audio(self, data: bytes) -> None:
+        latency = self._turn.first_audio(self._now(), self._energy.last_voice_at)
+        if latency:
+            self._recorder.record(latency)
+            await self._ws.send_json({"type": "latency", **latency.model_dump()})
+        await self._ws.send_bytes(data)
+
+    async def _send_transcript(self, kind: str, transcript: types.Transcription) -> None:
+        await self._ws.send_json(
+            {"type": kind, "text": transcript.text, "final": bool(transcript.finished)}
+        )
+
+    async def _safe_send(self, payload: dict) -> None:
+        with contextlib.suppress(Exception):  # the browser may already be gone
+            await self._ws.send_json(payload)

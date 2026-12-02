@@ -1,22 +1,110 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FloorVox</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-  </head>
-  <body style="font-family: system-ui, sans-serif; padding: 2rem">
-    <h1>FloorVox</h1>
-    <p>Voice agent for India's shop floors. Step 0: the service is running.</p>
-    <p id="health">Checking API...</p>
-    <script>
-      fetch("/api/health")
-        .then((r) => r.json())
-        .then((d) => {
-          document.getElementById("health").textContent =
-            "API: " + d.status + " (" + d.env + ")";
-        });
-    </script>
-  </body>
+<html lang="en" class="h-full bg-surface">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#13294B" />
+  <title>FloorVox · Shop floor</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+  <!-- Tailwind Play CDN keeps the prototype build-free; tokens live in tailwind-config.js. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="flex min-h-full flex-col bg-surface font-sans text-body-md text-on-surface antialiased pt-safe">
+  <!-- Header: brand, data label, station and connection status -->
+  <header class="sticky top-0 z-20 flex flex-col gap-space-xs bg-surface-container-lowest px-margin py-space-sm shadow-md">
+    <div class="flex items-center justify-between gap-space-xs">
+      <div class="flex min-w-0 items-center gap-space-xs">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
+          <span class="material-symbols-outlined text-[24px]">graphic_eq</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-headline-lg-mobile leading-none text-primary">FloorVox</span>
+          <span class="mt-1 whitespace-nowrap text-label-sm uppercase leading-none text-secondary">Shopfloor AI</span>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <span class="hidden rounded-xl bg-surface-container-low px-2 py-1 text-label-sm text-on-surface-variant min-[400px]:inline">Demo data</span>
+        <span class="rounded-xl bg-surface-container-high px-2 py-1 text-label-md font-extrabold uppercase text-primary">CNC-3</span>
+        <span id="conn-chip" class="flex items-center gap-1.5 rounded-xl bg-surface-container px-2 py-1">
+          <span id="conn-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+          <span id="conn-label" class="text-label-sm text-on-surface-variant">OFFLINE</span>
+        </span>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-space-xs pt-1">
+      <div class="flex items-center gap-1">
+        <span class="material-symbols-outlined text-[18px] text-secondary">precision_manufacturing</span>
+        <span class="text-label-sm uppercase text-primary">Bay 4 · CNC lathe</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="flex min-h-[36px] items-center gap-1.5 rounded-xl bg-surface-container-low px-space-sm" title="Speak Hinglish, Hindi or Gujarati; FloorVox replies in the same language">
+          <span class="material-symbols-outlined text-[16px] text-primary">translate</span>
+          <span class="text-label-sm text-primary">HINGLISH · हिंदी · ગુજરાતી</span>
+        </span>
+        <a href="/console.html" class="hidden min-h-[36px] items-center rounded-xl bg-surface-container-low px-2 text-primary sm:flex" title="Open the action log">
+          <span class="material-symbols-outlined text-[20px]">view_timeline</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conversation stream -->
+  <main id="log" class="no-scrollbar mx-auto flex w-full max-w-2xl flex-1 flex-col gap-space-md overflow-y-auto px-margin pb-56 pt-space-md" aria-live="polite">
+    <div id="empty" class="m-auto flex max-w-sm flex-col items-center gap-space-sm py-space-xl text-center">
+      <div class="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-container-high text-primary">
+        <span class="material-symbols-outlined text-[32px]">record_voice_over</span>
+      </div>
+      <p class="text-headline-md text-primary">Bolo, ho jayega.</p>
+      <p class="text-body-md text-on-surface-variant">
+        Tap the button and report in Hinglish, Hindi or Gujarati, for example:
+        <span class="font-bold text-primary">“CNC-3 pe batch B-217 mein 45 piece reject, chatter marks.”</span>
+        FloorVox reads it back and waits for your <span class="font-bold text-on-tertiary-container">Haan</span>.
+      </p>
+    </div>
+  </main>
+
+  <!-- Push-to-talk dock -->
+  <nav aria-label="Voice controls" class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest px-margin pt-space-xs shadow-2xl pb-safe">
+    <div class="mx-auto flex max-w-2xl flex-col items-center">
+      <div class="mb-1 flex items-center justify-center gap-2 text-center">
+        <span id="prompt-dot" class="h-2.5 w-2.5 shrink-0 rounded-full bg-outline"></span>
+        <span id="prompt" class="text-label-sm uppercase text-primary">Tap to talk · Bolo</span>
+      </div>
+      <div class="flex w-full items-center justify-between">
+        <button id="keyboard-toggle" type="button" class="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-container-low text-primary" aria-label="Type instead of speaking" title="Too loud? Type instead">
+          <span class="material-symbols-outlined text-[26px]">keyboard</span>
+        </button>
+        <div id="ptt-wrap" class="relative my-1 flex items-center justify-center">
+          <div class="ptt-ring ptt-ring-1 pointer-events-none absolute h-24 w-24 rounded-full bg-secondary-container/20"></div>
+          <div class="ptt-ring pointer-events-none absolute h-[5.5rem] w-[5.5rem] rounded-full bg-secondary-container/30"></div>
+          <button id="talk" type="button" aria-label="Start talking to FloorVox"
+            class="relative flex h-20 w-20 select-none flex-col items-center justify-center rounded-full bg-primary-container text-on-primary shadow-2xl transition-transform active:scale-95">
+            <span id="talk-icon" class="material-symbols-outlined text-[34px]">mic</span>
+            <span id="talk-label" class="mt-0.5 text-label-sm uppercase tracking-tighter">Boliye</span>
+          </button>
+        </div>
+        <a href="/console.html" class="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-container-low text-primary" aria-label="Open the action log" title="Action log">
+          <span class="material-symbols-outlined text-[26px]">view_timeline</span>
+        </a>
+      </div>
+      <form id="text-form" class="mb-2 hidden w-full gap-2">
+        <input id="text-input" type="text" autocomplete="off" placeholder="Type the report"
+          class="min-h-[56px] flex-1 rounded-lg border-2 border-[#94A3B8] bg-surface-container-lowest px-4 text-body-lg text-primary outline-none focus:border-primary-container focus:ring-[3px] focus:ring-secondary-container" />
+        <button class="min-h-[56px] rounded-lg bg-primary-container px-5 text-label-lg uppercase text-on-primary">Send</button>
+      </form>
+      <div class="flex items-center justify-center gap-1 pb-2 text-label-sm text-primary tabular">
+        <span class="material-symbols-outlined text-[14px] text-on-tertiary-container">speed</span>
+        <span id="reply-stats">Reply time appears after your first report</span>
+      </div>
+    </div>
+  </nav>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
 </html>

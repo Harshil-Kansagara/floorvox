@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#13294B" />
+  <title>FloorVox · Action log</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="bg-background font-sans text-body-md text-on-surface antialiased">
+  <!-- Top bar -->
+  <header class="fixed left-0 right-0 top-0 z-50 h-16 bg-surface-container-lowest px-gutter-desktop shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex h-16 items-center justify-between gap-gutter">
+      <div class="flex items-center gap-space-lg">
+        <a href="/" class="flex items-center gap-space-xs">
+          <div class="flex h-9 w-9 items-center justify-center rounded bg-primary-container">
+            <span class="material-symbols-outlined text-[20px] text-on-primary">graphic_eq</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-headline-md leading-tight text-primary">FloorVox</span>
+            <span class="-mt-1 text-label-sm uppercase tracking-widest text-on-surface-variant">Action log</span>
+          </div>
+        </a>
+        <div class="hidden items-center gap-space-sm rounded bg-surface-container-low px-space-md py-1 xl:flex">
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant">factory</span>
+          <div class="flex flex-col">
+            <span class="text-label-sm uppercase text-on-surface-variant">Facility</span>
+            <span class="text-body-sm text-on-surface">Demo plant · CNC unit</span>
+          </div>
+        </div>
+        <div class="hidden items-center gap-space-sm rounded bg-surface-container-low px-space-md py-1 xl:flex">
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant">schedule</span>
+          <div class="flex flex-col">
+            <span class="text-label-sm uppercase text-on-surface-variant">Shift</span>
+            <span id="shift" class="text-body-sm text-on-surface tabular">–</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-space-sm">
+        <span class="rounded bg-surface-container-low px-2 py-1 text-label-sm text-on-surface-variant">Demo data</span>
+        <div class="hidden flex-col text-right lg:flex">
+          <span class="text-label-md text-on-surface">Plant lead</span>
+          <span class="text-label-sm text-on-surface-variant">Console</span>
+        </div>
+        <div class="flex h-8 w-8 items-center justify-center rounded-full bg-primary">
+          <span class="material-symbols-outlined text-[18px] text-on-primary">person</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="fixed bottom-0 left-0 top-16 z-40 hidden w-64 flex-col justify-between bg-surface-container-lowest py-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] lg:flex">
+    <div class="flex flex-col gap-space-xs px-space-sm">
+      <span class="px-space-sm pb-space-xs text-label-sm uppercase tracking-wider text-on-surface-variant">Plant supervisor console</span>
+      <nav class="flex flex-col gap-1">
+        <a aria-current="page" href="/console.html" class="flex items-center gap-space-sm rounded bg-primary-container px-space-sm py-2.5 font-bold text-on-primary">
+          <span class="material-symbols-outlined text-[20px]">view_timeline</span>Live action log
+        </a>
+        <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
+          <span class="material-symbols-outlined text-[20px]">warning</span>Incidents
+        </span>
+        <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
+          <span class="material-symbols-outlined text-[20px]">menu_book</span>Plant knowledge (SOPs)
+        </span>
+        <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
+          <span class="material-symbols-outlined text-[20px]">quick_reference</span>Shift summary
+        </span>
+      </nav>
+    </div>
+    <a href="/" class="mx-space-sm flex items-center gap-space-sm rounded bg-surface-container-low px-space-sm py-2.5 text-label-md text-primary">
+      <span class="material-symbols-outlined text-[20px]">mic</span>Open voice screen
+    </a>
+  </aside>
+
+  <div class="lg:pl-64">
+    <main class="min-h-screen w-full bg-background px-margin pb-12 pt-20 md:px-gutter-desktop">
+      <!-- KPI strip -->
+      <section class="mb-space-lg grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-4">
+        <div class="relative flex items-center justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Open incidents</span>
+            <span id="kpi-incidents" class="text-headline-xl text-primary tabular">0</span>
+          </div>
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-primary">
+            <span class="material-symbols-outlined text-[28px]">crisis_alert</span>
+          </div>
+          <div class="absolute bottom-0 left-0 right-0 h-1 bg-primary"></div>
+        </div>
+        <div class="relative flex items-center justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div class="flex min-w-0 flex-col gap-1">
+            <span class="flex items-center gap-1.5 text-label-sm uppercase tracking-wider text-secondary">
+              <span class="h-2 w-2 rounded-full bg-secondary-container"></span>Pending approvals
+            </span>
+            <span id="kpi-approvals" class="text-headline-xl text-secondary tabular">0</span>
+          </div>
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-on-secondary-fixed">
+            <span class="material-symbols-outlined text-[28px]">receipt_long</span>
+          </div>
+          <div class="absolute bottom-0 left-0 right-0 h-1 bg-secondary-container"></div>
+        </div>
+        <div class="relative flex items-center justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Actions logged</span>
+            <span id="kpi-actions" class="text-headline-xl text-primary tabular">0</span>
+          </div>
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-primary">
+            <span class="material-symbols-outlined text-[28px]">bolt</span>
+          </div>
+          <div class="absolute bottom-0 left-0 right-0 h-1 bg-primary-container"></div>
+        </div>
+        <div class="relative flex items-center justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div class="flex min-w-0 flex-col gap-1">
+            <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Human decisions</span>
+            <span id="kpi-decisions" class="text-headline-xl text-primary tabular">0</span>
+          </div>
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-on-tertiary-container">
+            <span class="material-symbols-outlined text-[28px]">record_voice_over</span>
+          </div>
+          <div class="absolute bottom-0 left-0 right-0 h-1 bg-on-tertiary-container"></div>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
+        <!-- Action stream -->
+        <div class="flex min-w-0 flex-col gap-space-md lg:col-span-8">
+          <div class="flex flex-wrap items-center justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center gap-space-xs">
+              <span class="material-symbols-outlined text-[22px] text-primary">view_timeline</span>
+              <span class="text-headline-md text-primary">Real-time voice action stream</span>
+              <span class="rounded bg-surface-container px-2 py-0.5 text-label-sm text-on-surface-variant">Live</span>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-surface-container-low p-1">
+              <span class="rounded bg-primary-container px-2.5 py-1 text-label-sm uppercase text-on-primary">All</span>
+              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Needs approval</span>
+              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Committed</span>
+              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Reopened</span>
+            </div>
+          </div>
+          <div class="overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <thead>
+                  <tr class="bg-surface-container-low text-label-sm uppercase tracking-wider text-on-surface-variant">
+                    <th class="w-20 px-4 py-3">Time</th>
+                    <th class="min-w-[240px] px-4 py-3">Action and details</th>
+                    <th class="w-36 px-4 py-3">Status</th>
+                    <th class="min-w-[180px] px-4 py-3">Done by</th>
+                    <th class="w-40 px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="actions">
+                  <tr>
+                    <td colspan="5" class="px-4 py-space-2xl text-center">
+                      <div class="mx-auto flex max-w-md flex-col items-center gap-space-sm">
+                        <span class="material-symbols-outlined text-[36px] text-outline">pending_actions</span>
+                        <span class="text-headline-md text-primary">No actions yet</span>
+                        <span class="text-body-sm text-on-surface-variant">
+                          Rejections, holds, work orders and purchase requests appear here the moment a
+                          supervisor confirms them by voice. Each row shows who decided and can be undone.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="flex items-center justify-between bg-surface-container-low px-4 py-3 text-label-sm text-on-surface-variant">
+              <span id="actions-count">Showing 0 events</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right panel -->
+        <div class="flex min-w-0 flex-col gap-space-md lg:col-span-4">
+          <!-- Voice performance: live data from /api/metrics/latency -->
+          <div class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[20px] text-primary">speed</span>
+                <span class="text-headline-md text-primary">Voice reply time</span>
+              </div>
+              <span class="rounded bg-surface-container-high px-2 py-0.5 text-label-sm uppercase text-primary">End of speech → reply</span>
+            </div>
+            <div class="grid grid-cols-3 gap-space-xs rounded-lg bg-surface-container-low p-space-sm text-center">
+              <div class="flex flex-col"><span class="text-label-sm uppercase text-on-surface-variant">p50</span><span id="lat-p50" class="text-headline-lg text-primary tabular">–</span></div>
+              <div class="flex flex-col"><span class="text-label-sm uppercase text-on-surface-variant">p95</span><span id="lat-p95" class="text-headline-lg text-primary tabular">–</span></div>
+              <div class="flex flex-col"><span class="text-label-sm uppercase text-on-surface-variant">Turns</span><span id="lat-count" class="text-headline-lg text-primary tabular">0</span></div>
+            </div>
+            <span id="lat-note" class="text-body-sm text-on-surface-variant">Measured on the server for every voice turn on this instance.</span>
+          </div>
+
+          <!-- Incident dossier -->
+          <div class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[20px] text-primary">assignment</span>
+              <span class="text-headline-md text-primary">Incident</span>
+            </div>
+            <div class="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-sm">
+              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Lifecycle</span>
+              <span class="text-body-sm text-on-surface-variant">No open incident. Reported → On hold → Investigating → Action approved → Verifying → Closed will be tracked here.</span>
+            </div>
+          </div>
+
+          <!-- Shift summary -->
+          <div class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[20px] text-primary">quick_reference</span>
+                <span class="text-headline-md text-primary">Shift summary</span>
+              </div>
+              <span id="shift-chip" class="rounded bg-surface-container-high px-2 py-0.5 text-label-sm uppercase text-primary">–</span>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg bg-surface-container p-1" role="tablist">
+              <button data-lang="en" class="lang-tab flex-1 rounded-md bg-surface-container-lowest py-1.5 text-center text-label-sm uppercase text-primary shadow-sm">English</button>
+              <button data-lang="gu" class="lang-tab flex-1 rounded-md py-1.5 text-center text-label-sm uppercase text-on-surface-variant">ગુજરાતી (Gujarati)</button>
+            </div>
+            <div data-summary="en" class="rounded-lg border-l-4 border-primary bg-surface-container-low p-space-sm text-body-sm leading-relaxed">
+              The bilingual handover summary is written at the end of the shift from the confirmed actions above.
+            </div>
+            <div data-summary="gu" class="hidden rounded-lg border-l-4 border-secondary bg-surface-container-low p-space-sm text-body-sm leading-relaxed">
+              શિફ્ટના અંતે ઉપરની પુષ્ટિ થયેલી ક્રિયાઓ પરથી દ્વિભાષી હેન્ડઓવર સારાંશ લખાશે.
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="fixed bottom-0 left-0 right-0 z-30 flex h-10 items-center bg-surface-container-lowest px-gutter-desktop text-label-sm text-on-surface-variant shadow-[0_-1px_8px_rgba(0,0,0,0.04)] lg:pl-[17.5rem]">
+    Demo data · nothing changes in the plant until a supervisor says Haan
+  </footer>
+  <script type="module" src="/static/js/console.js"></script>
+</body>
+</html>

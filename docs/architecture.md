@@ -5,8 +5,11 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 
 ## Data flow
 
-1. The supervisor's phone streams 16 kHz PCM audio over a WebSocket to the voice orchestrator.
-2. The orchestrator (ADK `run_live()`) talks to the Gemini Live API and calls tools.
+1. The supervisor's phone streams 16 kHz PCM audio over a WebSocket (`/ws/voice`) to a
+   `VoiceSession` on Cloud Run.
+2. The session feeds an ADK `LiveRequestQueue`; the floor agent runs with `run_live()` on the
+   Gemini Live model and streams 24 kHz reply audio back the same way, interrupted at once when the
+   supervisor talks over it (barge-in).
 3. Tools read and write the mock plant systems (quality, maintenance, inventory, purchasing).
 4. Every write goes through the policy engine: propose → read-back → confirm → ledger (Firestore).
 5. The diagnosis step calls the knowledge agent, grounded in SOPs and past fixes via Agent Search.
@@ -26,7 +29,8 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 |---|---|---|---|
 | Composition root | `app/core` | `FloorVoxApplication`, `Settings` | Builds the app, wires dependencies once |
 | Controllers | `app/api` | `HealthController`, `VoiceController`, … | HTTP / WebSocket only; no business logic |
-| Agents | `app/agents` | `VoiceOrchestrator`, `KnowledgeAgent`, `Reporter` | Build and configure ADK agents |
+| Agents | `app/agents` | `FloorAgentFactory`, `PromptLibrary` (later `KnowledgeAgent`, `Reporter`) | Build and configure ADK agents |
+| Voice | `app/voice` | `VoiceSession`, `AdkLiveRunner`, `LiveRunConfigFactory`, `TurnTimer`, `LatencyRecorder` | Bridge browser and agent, turn-taking, latency |
 | Tools | `app/tools` | `PlantToolkit` | Exposes service methods as agent-callable functions |
 | Domain services | `app/policy` | `PolicyEngine`, `ActionLedger`, `IncidentLifecycle` | Rules, two-phase commit, state machine |
 | Repositories | `app/plant` | `PlantRepository` (abstract) → `FirestorePlantRepository`, `InMemoryPlantRepository` | Data access behind an interface, swappable in tests |

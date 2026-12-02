@@ -1,0 +1,27 @@
+/* Small additions to Tailwind that the design system needs. */
+html,
+body {
+  margin: 0;
+  overscroll-behavior: none;
+}
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24;
+  line-height: 1;
+}
+
+/* Push-to-talk sonar rings: only animate while the mic is live. */
+.ptt-ring { opacity: 0; transition: opacity 0.2s; }
+.ptt-live .ptt-ring { opacity: 1; }
+.ptt-live .ptt-ring-1 { animation: ptt-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes ptt-ping {
+  75%, 100% { transform: scale(1.35); opacity: 0; }
+}
+
+/* Hard mechanical offset from the design system: buttons press down 2px. */
+.press { box-shadow: 0 3px 0 0 #0f172a; transition: transform 0.08s, box-shadow 0.08s; }
+.press:active { transform: translateY(2px); box-shadow: none; }

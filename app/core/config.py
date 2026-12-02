@@ -7,22 +7,36 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     """Typed, validated configuration for the whole service."""
-    
-    model_config = SettingsConfigDict(my_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
-    
+
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
+
     app_env: str = "local"
     port: int = 8080
     google_cloud_project: str = ""
     log_level: str = "INFO"
-    google_cloud_location: str = "asia-south1"
-    live_model: str = "gemini-3.8-live"
-    text_model: str = "gemini-3.8-flash"
-    text_model_location: str = "global"
     firestore_database: str = "floorvox-db"
     
+    live_model: str = "gemini-3.8-live"
+    live_model_location: str = "asia-south1"
+    text_model: str = "gemini-3.8-flash"
+    text_model_location: str = "global"
+
+    # Voice behaviour. Comma-separated BCP-47 codes hint the transcriber; empty=auto.
+    live_languages: str = "hi-IN,gu-IN,en-IN"
+    # Silence the model waits for before treating speech as finished. 800 ms waits through the
+    # pause supervisors make before a correction ("40... nahi, 45"); 500 ms answered that pause in
+    # 10 of 10 runs and lost the correction.
+    live_vad_silence_ms: int = 800
+    live_vad_end_sensitivity: str = "HIGH" # HIGH ends turns sooner, LOW waits longer
+    live_voice: str = ""  # optional prebuilt voice name; empty uses the model default
+
     @property
     def is_cloud(self) -> bool:
         return self.app_env == "cloud"
+    
+    @property
+    def live_language_codes(self) -> list[str]:
+        return [code.strip() for code in self.live_languages.split(",") if code.strip()]
     
 @lru_cache
 def get_settings() -> Settings:
