@@ -34,6 +34,9 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 | Voice | `app/voice` | `VoiceSession`, `AdkLiveRunner`, `LiveRunConfigFactory`, `TurnTimer`, `LatencyRecorder` | Bridge browser and agent, turn-taking, latency |
 | Tools | `app/tools` | `PlantToolkit` | Exposes service methods as agent-callable functions |
 | Domain services | `app/policy` | `PolicyEngine`, `ActionLedger`, `IncidentLifecycle` | Rules, two-phase commit, state machine |
+| Actions | `app/actions` | `ActionDesk`, `ActionLedger` → `FirestoreActionLedger`, `InMemoryActionLedger`; `ActionEvents` | Propose, confirm, discard, undo, approve; the action log |
+| Policy | `app/policy` | `PolicyEngine`, `PlantRules`, `ConsentTracker` | Deterministic plant rules and the check for a spoken yes |
+| Tools | `app/tools` | `PlantToolkit` | ADK function tools the floor agent calls; thin wrappers over `ActionDesk` |
 | ERP | `app/erp` | `ErpGateway` (abstract) → `ErpNextGateway`, `InMemoryErpGateway`; `ErpGatewayFactory` | Stock, purchasing and machine status in the plant's ERP |
 | Repositories | `app/plant` | `PlantRepository` (abstract) → `FirestorePlantRepository`, `InMemoryPlantRepository` | Data access behind an interface, swappable in tests |
 | Simulation | `app/sim` | `MachineSimulator`, `OutcomeVerifier` | Deterministic trends and verification |

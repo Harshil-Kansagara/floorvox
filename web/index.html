@@ -55,7 +55,7 @@
   </header>
 
   <!-- Conversation stream -->
-  <main id="log" class="no-scrollbar mx-auto flex w-full max-w-2xl flex-1 flex-col gap-space-md overflow-y-auto px-margin pb-56 pt-space-md" aria-live="polite">
+  <main id="log" class="no-scrollbar mx-auto flex w-full max-w-2xl flex-1 flex-col gap-space-md overflow-y-auto px-margin pb-80 pt-space-md" aria-live="polite">
     <div id="empty" class="m-auto flex max-w-sm flex-col items-center gap-space-sm py-space-xl text-center">
       <div class="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-container-high text-primary">
         <span class="material-symbols-outlined text-[32px]">record_voice_over</span>
@@ -72,6 +72,21 @@
   <!-- Push-to-talk dock -->
   <nav aria-label="Voice controls" class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest px-margin pt-space-xs shadow-2xl pb-safe">
     <div class="mx-auto flex max-w-2xl flex-col items-center">
+      <!-- Pending confirmation: always in reach, even when the card has scrolled away -->
+      <div id="pending" class="hidden w-full flex-col gap-2 border-b-2 border-secondary-container pb-space-sm pt-1">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px] text-secondary">warning</span>
+          <span id="pending-title" class="truncate text-label-md uppercase text-primary"></span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pending-yes" type="button" class="press flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-tertiary-container text-label-lg uppercase text-tertiary-fixed">
+            <span class="material-symbols-outlined">check_circle</span>Haan
+          </button>
+          <button id="pending-no" type="button" class="flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-surface-container-high text-label-lg uppercase text-primary">
+            <span class="material-symbols-outlined">close</span>Nahi
+          </button>
+        </div>
+      </div>
       <div class="mb-1 flex items-center justify-center gap-2 text-center">
         <span id="prompt-dot" class="h-2.5 w-2.5 shrink-0 rounded-full bg-outline"></span>
         <span id="prompt" class="text-label-sm uppercase text-primary">Tap to talk · Bolo</span>

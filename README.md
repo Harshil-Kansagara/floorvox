@@ -140,6 +140,11 @@ Open http://localhost:8080, tap **Boliye**, allow the microphone and speak, for 
 "CNC-3 pe batch B-217 mein 45 piece reject, chatter marks." FloorVox reads the facts back and asks
 for confirmation. Each reply shows its reply time, and the dock shows it measured on the phone
 and on the server. The plant lead's action log is at http://localhost:8080/console.html.
+
+With the demo plant seeded (step 6), say the report: FloorVox checks it against the ERP, reads it
+back, shows a confirmation card and waits for "haan" (or a tap on HAAN) before anything changes in
+ERPNext. Proposals and decisions are logged in Firestore and appear on the console within seconds.
+How the agent is kept from acting on its own: [ADR 0007](docs/adr/0007-policy-engine-and-spoken-consent.md).
 Browsers allow the microphone on `localhost` and on HTTPS only, so to try it on a phone use the
 Cloud Run URL.
 

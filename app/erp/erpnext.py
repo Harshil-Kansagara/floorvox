@@ -10,7 +10,7 @@ import httpx
 from app.core.config import Settings
 from app.erp.demo_plant import WAREHOUSES
 from app.erp.gateway import ErpError, ErpGateway
-from app.models.erp import DocStatus, ErpDocRef, ErpStatus, MachineStatus, StockLevel
+from app.models.erp import DocStatus, ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
 
 
 logger = logging.getLogger("floorvox.erp")
@@ -109,6 +109,8 @@ class ErpNextGateway(ErpGateway):
         self._client = client
         self._company = company
         self._abbr = ""
+        self._items: dict[str, ItemInfo] = {}
+        self._batch_items: dict[str, str] = {}
 
     @classmethod
     def from_settings(cls, settings: Settings) -> ErpNextGateway:
@@ -173,6 +175,37 @@ class ErpNextGateway(ErpGateway):
         if isinstance(qty, list):  # some versions return per-warehouse rows
             return float(sum(row.get("qty", 0) for row in qty))
         return float(qty or 0)
+
+    async def batch_item(self, batch: str) -> str:
+        if batch not in self._batch_items:
+            doc = await self._client.get_doc("Batch", batch)
+            if doc is None:
+                raise ErpError(f"Batch {batch} does not exist in ERPNext.")
+            self._batch_items[batch] = doc["item"]
+        return self._batch_items[batch]
+
+    async def item_info(self, item_code: str) -> ItemInfo:
+        if item_code not in self._items:
+            doc = await self._client.get_doc("Item", item_code)
+            if doc is None:
+                raise ErpError(f"Item {item_code} does not exist in ERPNext.")
+            self._items[item_code] = ItemInfo(
+                code=item_code,
+                name=doc.get("item_name") or item_code,
+                valuation_rate=float(doc.get("valuation_rate") or 0),
+            )
+        return self._items[item_code]
+
+    async def machines(self) -> dict[str, MachineStatus]:
+        rows = await self._client.get_list("Workstation", fields=["name", "status"])
+        return {row["name"]: MachineStatus(row.get("status") or "Production") for row in rows}
+
+    async def batches(self) -> dict[str, str]:
+        rows = await self._client.get_list(
+            "Batch", [["disabled", "=", 0]], ["name", "item"], limit=200
+        )
+        self._batch_items.update({row["name"]: row["item"] for row in rows})
+        return {row["name"]: row["item"] for row in rows}
 
     async def machine_status(self, machine: str) -> MachineStatus:
         doc = await self._client.get_doc("Workstation", machine)

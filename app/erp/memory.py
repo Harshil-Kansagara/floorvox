@@ -6,7 +6,7 @@ from datetime import date
 
 from app.erp.demo_plant import ITEMS, MACHINE, WAREHOUSES
 from app.erp.gateway import ErpError, ErpGateway
-from app.models.erp import DocStatus, ErpDocRef, ErpStatus, MachineStatus, StockLevel
+from app.models.erp import DocStatus, ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
 
 
 @dataclass
@@ -59,6 +59,24 @@ class InMemoryErpGateway(ErpGateway):
             for (_, role, b), qty in self._stock.items()
             if b == batch and role == warehouse_role
         )
+
+    async def batch_item(self, batch: str) -> str:
+        for item in ITEMS:
+            if item.batch == batch:
+                return item.code
+        raise ErpError(f"Batch {batch} does not exist in ERPNext.")
+
+    async def item_info(self, item_code: str) -> ItemInfo:
+        for item in ITEMS:
+            if item.code == item_code:
+                return ItemInfo(code=item.code, name=item.name, valuation_rate=item.valuation_rate)
+        raise ErpError(f"Item {item_code} does not exist in ERPNext.")
+
+    async def machines(self) -> dict[str, MachineStatus]:
+        return dict(self._machines)
+
+    async def batches(self) -> dict[str, str]:
+        return {item.batch: item.code for item in ITEMS if item.batch}
 
     async def machine_status(self, machine: str) -> MachineStatus:
         if machine not in self._machines:

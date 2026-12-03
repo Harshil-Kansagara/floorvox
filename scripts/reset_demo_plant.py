@@ -1,0 +1,113 @@
+"""Puts the demo plant back to its starting state, for rehearsals and repeated demos.
+
+Undoes everything FloorVox did in ERPNext, the way a plant would: submitted documents are
+cancelled (they stay visible as Cancelled, the audit trail is kept) and drafts are deleted. Only
+documents created by FloorVox's own API user are touched, never the seed's opening stock or
+anything a person entered. Then CNC-3 goes back to Production and the action log is cleared.
+
+    uv run python -m scripts.reset_demo_plant --check      # list what would be reset
+    uv run python -m scripts.reset_demo_plant              # reset ERPNext and the action log
+    uv run python -m scripts.reset_demo_plant --keep-log   # reset ERPNext only
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+
+from app.actions.factory import ActionLedgerFactory
+from app.core.config import get_settings
+from app.erp.demo_plant import ITEMS, MACHINE
+from app.erp.erpnext import ErpNextGateway, FrappeClient
+from app.erp.gateway import ErpError
+from app.models.erp import DocStatus, ErpDocRef, MachineStatus
+
+# Document types FloorVox creates, with filters that exclude the seed's opening stock.
+FLOORVOX_DOCTYPES = {
+    "Stock Entry": [["stock_entry_type", "=", "Material Transfer"]],
+    "Material Request": [],
+}
+
+
+class DemoPlantReset:
+    def __init__(self, gateway: ErpNextGateway, client: FrappeClient, dry_run: bool) -> None:
+        self._erp = gateway
+        self._client = client
+        self._dry_run = dry_run
+        self.lines: list[str] = []
+
+    async def run(self) -> None:
+        api_user = await self._client.get_method("frappe.auth.get_logged_user")
+        for doctype, extra_filters in FLOORVOX_DOCTYPES.items():
+            rows = await self._client.get_list(
+                doctype,
+                [["owner", "=", api_user], ["docstatus", "<", 2], *extra_filters],
+                ["name", "docstatus", "creation"],
+                limit=500,
+            )
+            # Newest first, so later moves are reversed before the ones they depended on.
+            for row in sorted(rows, key=lambda r: r["creation"], reverse=True):
+                await self._reset_doc(
+                    ErpDocRef(doctype=doctype, name=row["name"], docstatus=row["docstatus"])
+                )
+        status = await self._erp.machine_status(MACHINE)
+        if status != MachineStatus.PRODUCTION:
+            if not self._dry_run:
+                await self._erp.set_machine_status(MACHINE, MachineStatus.PRODUCTION)
+            self.lines.append(f"{MACHINE}: {status.value} -> Production")
+
+    async def _reset_doc(self, ref: ErpDocRef) -> None:
+        verb = "cancel" if ref.docstatus == DocStatus.SUBMITTED else "delete draft"
+        self.lines.append(f"{verb:<12} {ref.doctype} {ref.name}")
+        if self._dry_run:
+            return
+        if ref.docstatus == DocStatus.SUBMITTED:
+            await self._erp.cancel(ref)
+        else:
+            await self._erp.discard(ref)
+
+
+async def main_async(dry_run: bool, keep_log: bool) -> None:
+    settings = get_settings()
+    gateway = ErpNextGateway.from_settings(settings)
+    reset = DemoPlantReset(gateway, gateway.client, dry_run)
+    print("Reset demo plant" + ("  [check only]" if dry_run else "") + "\n")
+    try:
+        await reset.run()
+    except ErpError as exc:
+        print(f"ERPNext refused a step: {exc}")
+        raise SystemExit(1) from None
+    finally:
+        print(
+            "\n".join(f"  {line}" for line in reset.lines) or "  ERPNext already at the start state"
+        )
+    if not keep_log:
+        ledger = ActionLedgerFactory(settings).build()
+        if dry_run:
+            print(f"  would clear the action log ({len(await ledger.recent(500))} actions)")
+        else:
+            print(f"  cleared the action log ({await ledger.clear()} actions)")
+    print("\nStock now:")
+    for item in ITEMS:
+        levels = await gateway.stock_levels(item.code)
+        where = ", ".join(
+            f"{lvl.warehouse}: {lvl.actual_qty:g}" for lvl in levels if lvl.actual_qty
+        )
+        print(f"  {item.code:<14} {where or 'none'}")
+    print(f"  {MACHINE:<14} status {(await gateway.machine_status(MACHINE)).value}")
+    await gateway.aclose()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Reset the FloorVox demo plant")
+    parser.add_argument("--check", action="store_true", help="report only, change nothing")
+    parser.add_argument("--keep-log", action="store_true", help="keep the Firestore action log")
+    args = parser.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    asyncio.run(main_async(args.check, args.keep_log))
+
+
+if __name__ == "__main__":
+    main()

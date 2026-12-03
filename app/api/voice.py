@@ -8,7 +8,9 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
+from app.actions.events import ActionEvents
 from app.models.latency import LatencySummary
+from app.policy.consent import ConsentTracker
 from app.voice.latency import LatencyRecorder
 from app.voice.runner import LiveAgentRunner
 from app.voice.session import VoiceSession
@@ -19,9 +21,17 @@ logger = logging.getLogger("floorvox.voice")
 class VoiceController:
     """Exposes WS /ws/voice: one WebSocket per supervisor conversation."""
 
-    def __init__(self, runner: LiveAgentRunner, recorder: LatencyRecorder) -> None:
+    def __init__(
+        self,
+        runner: LiveAgentRunner,
+        recorder: LatencyRecorder,
+        consent: ConsentTracker,
+        events: ActionEvents,
+    ) -> None:
         self._runner = runner
         self._recorder = recorder
+        self._consent = consent
+        self._events = events
         self.router = APIRouter(tags=["voice"])
         self.router.add_api_websocket_route("/ws/voice", self.voice)
 
@@ -29,7 +39,9 @@ class VoiceController:
         await websocket.accept()
         logger.info("Voice session opened")
         try:
-            await VoiceSession(websocket, self._runner, self._recorder).run()
+            await VoiceSession(
+                websocket, self._runner, self._recorder, self._consent, self._events
+            ).run()
         except WebSocketDisconnect:
             pass
         finally:

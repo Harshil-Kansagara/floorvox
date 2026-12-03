@@ -5,13 +5,21 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.actions.desk import ActionDesk
+from app.actions.events import ActionEvents
+from app.actions.factory import ActionLedgerFactory
+from app.actions.ledger import ActionLedger
 from app.agents.floor_agent import FloorAgentFactory
+from app.api.actions import ActionsController
 from app.api.health import HealthController
 from app.api.voice import MetricsController, VoiceController
 from app.core.config import Settings
 from app.core.logging import LoggingConfigurator
 from app.erp.factory import ErpGatewayFactory
 from app.erp.gateway import ErpGateway
+from app.policy.consent import ConsentTracker
+from app.policy.engine import PolicyEngine
+from app.tools.plant_toolkit import PlantToolkit
 from app.voice.latency import LatencyRecorder
 from app.voice.live_config import LiveRunConfigFactory
 from app.voice.runner import AdkLiveRunner, LiveAgentRunner
@@ -29,18 +37,25 @@ class FloorVoxApplication:
         settings: Settings,
         live_runner: LiveAgentRunner | None = None,
         erp: ErpGateway | None = None,
+        ledger: ActionLedger | None = None,
     ) -> None:
         self._settings = settings
         LoggingConfigurator(settings).configure()
         self.erp = erp or ErpGatewayFactory(settings).build()
+        events, consent = ActionEvents(), ConsentTracker()
+        self.desk = ActionDesk(
+            self.erp, ledger or ActionLedgerFactory(settings).build(), PolicyEngine(), events
+        )
+        toolkit = PlantToolkit(self.desk, self.erp, consent)
         recorder = LatencyRecorder()
         runner = live_runner or AdkLiveRunner(
-            FloorAgentFactory(settings).build(), LiveRunConfigFactory(settings)
+            FloorAgentFactory(settings, toolkit.tools()).build(), LiveRunConfigFactory(settings)
         )
         self._controllers = [
             HealthController(settings, self.erp),
-            VoiceController(runner, recorder),
+            VoiceController(runner, recorder, consent, events),
             MetricsController(recorder),
+            ActionsController(self.desk),
         ]
 
     @asynccontextmanager

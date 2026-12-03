@@ -1,4 +1,5 @@
 // FloorVox voice screen: wires the mic, the WebSocket, the speaker and the conversation stream.
+import { ActionCards } from "./action-card.js";
 import { MicCapture } from "./mic-capture.js";
 import { PcmPlayer } from "./pcm-player.js";
 import { VoiceClient } from "./voice-client.js";
@@ -69,7 +70,7 @@ class Conversation {
 
   bubble(kind) {
     if (this.open[kind]) return this.open[kind];
-    this.empty.hidden = true;
+    this.empty.classList.add("hidden");
     const wrap = document.createElement("div");
     const header = document.createElement("div");
     const body = document.createElement("div");
@@ -143,6 +144,7 @@ class FloorVoxApp {
     this.client = null;
     this.timer = new DeviceTurnTimer();
     this.conversation = new Conversation(ui.log, ui.empty);
+    this.cards = new ActionCards(ui.log, ui.empty, () => this.conversation.scroll());
     this.active = false;
     this.lastDeviceMs = null;
     this.lastServerMs = null;
@@ -196,6 +198,10 @@ class FloorVoxApp {
       }
       this.player.play(data);
       this.setPrompt("speaking");
+    });
+    on("action", ({ action }) => {
+      this.conversation.closeTurn(); // the card sits after the reply that proposed it
+      this.cards.show(action);
     });
     on("heard", ({ text, final }) => this.conversation.add("heard", text, final));
     on("said", ({ text, final }) => this.conversation.add("said", text, final));

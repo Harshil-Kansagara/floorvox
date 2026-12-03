@@ -86,8 +86,8 @@
       <section class="mb-space-lg grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-4">
         <div class="relative flex items-center justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
           <div class="flex min-w-0 flex-col gap-1">
-            <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Open incidents</span>
-            <span id="kpi-incidents" class="text-headline-xl text-primary tabular">0</span>
+            <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Active holds</span>
+            <span id="kpi-holds" class="text-headline-xl text-primary tabular">0</span>
           </div>
           <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-primary">
             <span class="material-symbols-outlined text-[28px]">crisis_alert</span>
@@ -100,6 +100,7 @@
               <span class="h-2 w-2 rounded-full bg-secondary-container"></span>Pending approvals
             </span>
             <span id="kpi-approvals" class="text-headline-xl text-secondary tabular">0</span>
+            <span id="kpi-approvals-value" class="text-body-sm text-on-surface-variant"></span>
           </div>
           <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-secondary-fixed text-on-secondary-fixed">
             <span class="material-symbols-outlined text-[28px]">receipt_long</span>
@@ -137,11 +138,11 @@
               <span class="text-headline-md text-primary">Real-time voice action stream</span>
               <span class="rounded bg-surface-container px-2 py-0.5 text-label-sm text-on-surface-variant">Live</span>
             </div>
-            <div class="flex items-center gap-1 rounded-lg bg-surface-container-low p-1">
-              <span class="rounded bg-primary-container px-2.5 py-1 text-label-sm uppercase text-on-primary">All</span>
-              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Needs approval</span>
-              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Committed</span>
-              <span class="px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">Reopened</span>
+            <div class="flex items-center gap-1 rounded-lg bg-surface-container-low p-1" role="tablist">
+              <button data-filter="all" class="filter rounded px-2.5 py-1 text-label-sm uppercase">All</button>
+              <button data-filter="needs_approval" class="filter rounded px-2.5 py-1 text-label-sm uppercase">Needs approval</button>
+              <button data-filter="committed" class="filter rounded px-2.5 py-1 text-label-sm uppercase">Committed</button>
+              <button data-filter="undone" class="filter rounded px-2.5 py-1 text-label-sm uppercase">Undone</button>
             </div>
           </div>
           <div class="overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm">

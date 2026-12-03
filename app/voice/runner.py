@@ -19,7 +19,9 @@ APP_NAME = "floorvox"
 class LiveAgentRunner(Protocol):
     """What a voice session needs: feed a request queue, receive agent events."""
 
-    def stream(self, queue: LiveRequestQueue, user_id: str) -> AsyncIterator[Event]: ...
+    def stream(
+        self, queue: LiveRequestQueue, user_id: str, session_id: str
+    ) -> AsyncIterator[Event]: ...
 
 
 class AdkLiveRunner:
@@ -34,9 +36,12 @@ class AdkLiveRunner:
         self._runner = Runner(app_name=APP_NAME, agent=agent, session_service=self._sessions)
         self._run_config = run_config
 
-    async def stream(self, queue: LiveRequestQueue, user_id: str) -> AsyncIterator[Event]:
+    async def stream(
+        self, queue: LiveRequestQueue, user_id: str, session_id: str
+    ) -> AsyncIterator[Event]:
+        # The voice session chooses the id, so tools can match ADK's session to the browser's.
         session = await self._sessions.create_session(
-            app_name=APP_NAME, user_id=user_id, session_id=uuid.uuid4().hex
+            app_name=APP_NAME, user_id=user_id, session_id=session_id
         )
         try:
             async for event in self._runner.run_live(

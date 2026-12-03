@@ -38,6 +38,10 @@ class StockLevel(BaseModel):
     actual_qty: float
     projected_qty: float = 0.0
 
+class ItemInfo(BaseModel):
+    code: str
+    name: str
+    valuation_rate: float = 0.0
 
 class ErpStatus(BaseModel):
     """Connection health shown on the console and at /api/health/erp."""

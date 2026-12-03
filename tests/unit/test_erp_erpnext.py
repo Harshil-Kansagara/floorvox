@@ -88,3 +88,17 @@ async def test_machine_status_round_trip() -> None:
     erp = gateway(FakeErpNext())
     assert await erp.set_machine_status("CNC-3", MachineStatus.PROBLEM) == MachineStatus.PRODUCTION
     assert await erp.machine_status("CNC-3") == MachineStatus.PROBLEM
+
+
+async def test_item_info_is_cached() -> None:
+    fake = FakeErpNext()
+    erp = gateway(fake)
+
+    def item_handler(request: httpx.Request) -> httpx.Response:
+        fake.requests.append(request)
+        return httpx.Response(200, json={"data": {"item_name": "Bearing", "valuation_rate": 10}})
+
+    erp.client._http._transport = httpx.MockTransport(item_handler)
+    await erp.item_info("SPR-BRG-7014")
+    await erp.item_info("SPR-BRG-7014")
+    assert len(fake.requests) == 1

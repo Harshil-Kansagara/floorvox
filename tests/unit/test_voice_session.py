@@ -22,7 +22,7 @@ class FakeRunner:
         self.received: list[types.Blob] = []
         self.texts: list[str] = []
 
-    async def stream(self, queue: LiveRequestQueue, user_id: str):
+    async def stream(self, queue: LiveRequestQueue, user_id: str, session_id: str):
         request = await queue.get()
         if request.content:
             self.texts.append(request.content.parts[0].text)
@@ -52,7 +52,7 @@ class FakeRunner:
 
 
 def make_client(runner: FakeRunner) -> TestClient:
-    settings = Settings(app_env="test", google_cloud_project="test-project")
+    settings = Settings(_env_file=None, app_env="test", google_cloud_project="test-project")
     return TestClient(FloorVoxApplication(settings, live_runner=runner).build())
 
 
@@ -73,7 +73,7 @@ def test_voice_turn_streams_reply_and_measures_latency() -> None:
     runner = FakeRunner()
     client = make_client(runner)
     with client.websocket_connect("/ws/voice") as ws:
-        assert ws.receive_json() == {"type": "ready"}
+        assert ws.receive_json()["type"] == "ready"
         ws.send_bytes(SPEECH)
         events, audio = receive_until_session_end(ws)
 
@@ -98,3 +98,48 @@ def test_typed_text_is_sent_to_agent() -> None:
         events, _ = receive_until_session_end(ws)
     assert runner.texts == ["CNC-3 band hai"]
     assert next(e for e in events if e["type"] == "latency")["source"] == "text"
+
+
+class ProposingRunner:
+    """Proposes a rejection for its own session, then waits like a live session."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+        self.received: list = []
+
+    async def stream(self, queue: LiveRequestQueue, user_id: str, session_id: str):
+        await self.app.desk.propose_rejection(session_id, "CNC-3", "B-217", 45, "chatter marks")
+        while True:
+            request = await queue.get()
+            if request.close:
+                return
+            if request.content:
+                self.received.append(request.content.parts[0].text)
+                yield Event(author="floor_agent", turn_complete=True)
+                return  # end the session, so the server finishes before the client closes
+
+
+def test_proposal_reaches_the_screen_and_tap_is_told_to_the_agent() -> None:
+    from app.actions.ledger import InMemoryActionLedger
+    from app.erp.memory import InMemoryErpGateway
+
+    settings = Settings(_env_file=None, app_env="test")
+    holder = {}
+    runner = ProposingRunner(None)
+    app = FloorVoxApplication(
+        settings, live_runner=runner, erp=InMemoryErpGateway(), ledger=InMemoryActionLedger()
+    )
+    runner.app = app
+    holder["client"] = TestClient(app.build())
+    with holder["client"].websocket_connect("/ws/voice") as ws:
+        assert ws.receive_json()["type"] == "ready"
+        card = ws.receive_json()
+        assert card["type"] == "action" and card["action"]["status"] == "proposed"
+        action_id = card["action"]["id"]
+        holder["client"].post(f"/api/actions/{action_id}/confirm")
+        update = ws.receive_json()
+        assert update["action"]["status"] == "committed"
+        assert ws.receive_json()["type"] == "turn_complete"
+        assert ws.receive_json()["type"] == "session_end"
+    assert runner.received and runner.received[0].startswith("[FloorVox]")
+    assert "supervisor (tap)" in runner.received[0]

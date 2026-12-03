@@ -1,0 +1,11 @@
+"""The floor agent's instructions must keep the rules that stop false claims of actions."""
+
+from app.agents.floor_agent import PromptLibrary
+
+
+def test_prompt_lists_capabilities_and_refuses_the_rest() -> None:
+    prompt = PromptLibrary().load("floor_agent")
+    assert "You cannot delete, create or edit anything else" in prompt
+    assert "Yeh FloorVox nahi kar sakta" in prompt
+    assert "Never say an action is done unless a tool you called in this turn" in prompt
+    assert "Never call `confirm_action` without hearing a clear yes" in prompt

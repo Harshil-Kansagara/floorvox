@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from datetime import date
 
-from app.models.erp import ErpDocRef, ErpStatus, MachineStatus, StockLevel
+from app.models.erp import ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
 
 
 class ErpError(Exception):
@@ -22,6 +22,28 @@ class ErpGateway(ABC):
 
     @abstractmethod
     async def batch_qty(self, batch: str, warehouse_role: str) -> float: ...
+
+    @abstractmethod
+    async def batch_item(self, batch: str) -> str:
+        """Item code the batch belongs to; ErpError if the batch does not exist."""
+
+    @abstractmethod
+    async def item_info(self, item_code: str) -> ItemInfo: ...
+
+    async def batch_quantities(self, batch: str) -> dict[str, float]:
+        """Pieces of a batch per warehouse role that FloorVox moves stock between."""
+        return {
+            role: await self.batch_qty(batch, role)
+            for role in ("finished", "quarantine", "rejected")
+        }
+
+    @abstractmethod
+    async def machines(self) -> dict[str, MachineStatus]:
+        """Every machine (workstation) and its status."""
+
+    @abstractmethod
+    async def batches(self) -> dict[str, str]:
+        """Every batch FloorVox can act on, with the item it belongs to."""
 
     @abstractmethod
     async def machine_status(self, machine: str) -> MachineStatus: ...

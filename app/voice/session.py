@@ -6,12 +6,16 @@ import json
 import logging
 import time
 from collections.abc import Callable
+import uuid
 
 from fastapi import WebSocket
 from google.adk.agents import LiveRequestQueue
 from google.adk.events import Event
 from google.genai import types
 
+from app.actions.events import ActionEvents
+from app.models.actions import Action, ActionStatus
+from app.policy.consent import ConsentTracker
 from app.voice.audio import IN_MIME, AudioClock, EnergyEndTracker, parse_duration
 from app.voice.latency import LatencyRecorder, TurnTimer
 from app.voice.runner import LiveAgentRunner
@@ -27,24 +31,36 @@ class VoiceSession:
         websocket: WebSocket,
         runner: LiveAgentRunner,
         recorder: LatencyRecorder,
+        consent: ConsentTracker,
+        events: ActionEvents,
         user_id: str = "supervisor",
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._ws = websocket
         self._runner = runner
         self._recorder = recorder
+        self._consent = consent
+        self._events = events
         self._user_id = user_id
+        self.session_id = uuid.uuid4().hex
         self._now = clock
         self._audio_clock = AudioClock()
         self._energy = EnergyEndTracker()
         self._turn = TurnTimer()
+        self._replying = False
 
     async def run(self) -> None:
         queue = LiveRequestQueue()
-        await self._ws.send_json({"type": "ready"})
+        await self._ws.send_json({"type": "ready", "session_id": self.session_id})
+        # Subscribe before the agent starts, so no proposal can be published unseen.
+        with self._events.subscribe() as updates:
+            await self._run_loops(queue, updates)
+
+    async def _run_loops(self, queue: LiveRequestQueue, updates: asyncio.Queue) -> None:
         upstream = asyncio.create_task(self._upstream(queue), name="voice-upstream")
         downstream = asyncio.create_task(self._downstream(queue), name="voice-downstream")
-        tasks = {upstream, downstream}
+        actions = asyncio.create_task(self._action_updates(queue, updates), name="voice-actions")
+        tasks = {upstream, downstream, actions}
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
@@ -59,6 +75,7 @@ class VoiceSession:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self._consent.forget(self.session_id)
 
     # Browser -> agent
 
@@ -83,6 +100,7 @@ class VoiceSession:
         if kind == "text" and message.get("text", "").strip():
             self._turn.reset()
             self._turn.text_sent(self._now())
+            self._consent.heard(self.session_id, message["text"])
             queue.send_content(
                 types.Content(role="user", parts=[types.Part(text=message["text"].strip())])
             )
@@ -92,7 +110,7 @@ class VoiceSession:
     # Agent -> browser
 
     async def _downstream(self, queue: LiveRequestQueue) -> None:
-        events = self._runner.stream(queue, self._user_id)
+        events = self._runner.stream(queue, self._user_id, self.session_id)
         try:
             async for event in events:
                 await self._on_event(event)
@@ -108,6 +126,7 @@ class VoiceSession:
         if event.voice_activity:
             self._on_voice_activity(event.voice_activity)
         if event.input_transcription and event.input_transcription.text:
+            self._consent.heard(self.session_id, event.input_transcription.text)
             await self._send_transcript("heard", event.input_transcription)
         # Reply audio goes out before its transcript: the ear is waiting, the screen is not.
         for part in (event.content.parts or []) if event.content else []:
@@ -118,9 +137,11 @@ class VoiceSession:
             await self._send_transcript("said", event.output_transcription)
         if event.interrupted:
             self._turn.reset()
+            self._replying = False
             await self._ws.send_json({"type": "interrupted"})
         if event.turn_complete:
             self._turn.reset()
+            self._replying = False
             await self._ws.send_json({"type": "turn_complete"})
         if event.go_away:
             await self._ws.send_json({"type": "go_away"})
@@ -138,11 +159,45 @@ class VoiceSession:
             self._turn.vad_end(decided_at, speech_end_at)
 
     async def _on_reply_audio(self, data: bytes) -> None:
+        if not self._replying:
+            self._replying = True
+            self._consent.agent_spoke(self.session_id)
         latency = self._turn.first_audio(self._now(), self._energy.last_voice_at)
         if latency:
             self._recorder.record(latency)
             await self._ws.send_json({"type": "latency", **latency.model_dump()})
         await self._ws.send_bytes(data)
+
+    # Actions -> browser (confirmation card) and decisions made elsewhere -> agent
+
+    async def _action_updates(self, queue: LiveRequestQueue, updates: asyncio.Queue) -> None:
+        while True:
+            action: Action = await updates.get()
+            if action.session_id != self.session_id:
+                continue
+            payload = {"type": "action", "action": action.model_dump(mode="json")}
+            await self._ws.send_json(payload)
+            notice = self._notice_for_agent(action)
+            if notice:
+                queue.send_content(types.Content(role="user", parts=[types.Part(text=notice)]))
+
+    @staticmethod
+    def _notice_for_agent(action: Action) -> str | None:
+        """Tells the agent about decisions it did not make itself (screen taps, plant lead)."""
+        by = action.decided_by or ""
+        if "(voice)" in by and "approved" not in by and "rejected by" not in by:
+            return None
+        if action.status == ActionStatus.COMMITTED:
+            return f"[FloorVox] {action.title} is done ({by})."
+        if action.status == ActionStatus.NEEDS_APPROVAL:
+            return f"[FloorVox] {action.title} was sent to the plant lead for approval ({by})."
+        if action.status == ActionStatus.DISCARDED:
+            return f"[FloorVox] {action.title} was cancelled on the screen; nothing changed."
+        if action.status == ActionStatus.REJECTED:
+            return f"[FloorVox] The plant lead did not approve: {action.title}."
+        if action.status == ActionStatus.UNDONE:
+            return f"[FloorVox] {action.title} was undone ({by})."
+        return None
 
     async def _send_transcript(self, kind: str, transcript: types.Transcription) -> None:
         await self._ws.send_json(
