@@ -6,7 +6,15 @@ from datetime import date
 
 from app.erp.demo_plant import ITEMS, MACHINE, WAREHOUSES
 from app.erp.gateway import ErpError, ErpGateway
-from app.models.erp import DocStatus, ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
+from app.models.erp import (
+    DocStatus,
+    ErpDocRef,
+    ErpStatus,
+    ItemInfo,
+    MachineStatus,
+    StockLevel,
+)
+from app.models.incidents import NonConformanceRecord
 
 
 @dataclass
@@ -31,6 +39,7 @@ class InMemoryErpGateway(ErpGateway):
         self._docs: dict[str, _Doc] = {}
         self._counters: dict[str, int] = defaultdict(int)
         self._machines = {MACHINE: MachineStatus.PRODUCTION}
+        self.non_conformances: dict[str, NonConformanceRecord] = {}
         for item in ITEMS:
             if item.opening_qty:
                 self._stock[(item.code, item.warehouse, item.batch)] += item.opening_qty
@@ -134,6 +143,17 @@ class InMemoryErpGateway(ErpGateway):
         previous = await self.machine_status(machine)
         self._machines[machine] = status
         return previous
+
+    async def record_non_conformance(
+        self, record: NonConformanceRecord, existing: str | None
+    ) -> ErpDocRef:
+        name = existing or next(
+            (n for n, r in self.non_conformances.items() if r.subject == record.subject), None
+        )
+        if name is None:
+            name = f"QA-NC-{len(self.non_conformances) + 1:05d}"
+        self.non_conformances[name] = record
+        return ErpDocRef(doctype="Non Conformance", name=name)
 
     # Helpers
 

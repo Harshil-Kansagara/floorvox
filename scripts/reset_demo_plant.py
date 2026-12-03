@@ -3,12 +3,13 @@
 Undoes everything FloorVox did in ERPNext, the way a plant would: submitted documents are
 cancelled (they stay visible as Cancelled, the audit trail is kept) and drafts are deleted. Only
 documents created by FloorVox's own API user are touched, never the seed's opening stock or
-anything a person entered. Then CNC-3 goes back to Production, and the action log and the
-incidents are cleared.
+anything a person entered. FloorVox's Non Conformance copies are deleted. Then CNC-3 goes back to
+Production, and the action log and the incidents are cleared.
 
     uv run python -m scripts.reset_demo_plant --check      # list what would be reset
     uv run python -m scripts.reset_demo_plant              # reset ERPNext and the action log
     uv run python -m scripts.reset_demo_plant --keep-log   # reset ERPNext only
+    uv run python -m scripts.reset_demo_plant --purge      # also delete cancelled documents
 """
 
 from __future__ import annotations
@@ -31,35 +32,71 @@ from app.models.erp import DocStatus, ErpDocRef, MachineStatus
 FLOORVOX_DOCTYPES = {
     "Stock Entry": [["stock_entry_type", "=", "Material Transfer"]],
     "Material Request": [],
+    "Non Conformance": [],
 }
+OPTIONAL_DOCTYPES = {"Non Conformance"}
 
 
 class DemoPlantReset:
-    def __init__(self, gateway: ErpNextGateway, client: FrappeClient, dry_run: bool) -> None:
+    def __init__(
+        self, gateway: ErpNextGateway, client: FrappeClient, dry_run: bool, purge: bool = False
+    ) -> None:
         self._erp = gateway
         self._client = client
         self._dry_run = dry_run
+        self._purge = purge
         self.lines: list[str] = []
 
     async def run(self) -> None:
         api_user = await self._client.get_method("frappe.auth.get_logged_user")
         for doctype, extra_filters in FLOORVOX_DOCTYPES.items():
-            rows = await self._client.get_list(
-                doctype,
-                [["owner", "=", api_user], ["docstatus", "<", 2], *extra_filters],
-                ["name", "docstatus", "creation"],
-                limit=500,
-            )
+            rows = await self._list(doctype, api_user, ["docstatus", "<", 2], extra_filters)
             # Newest first, so later moves are reversed before the ones they depended on.
-            for row in sorted(rows, key=lambda r: r["creation"], reverse=True):
+            for row in rows:
                 await self._reset_doc(
                     ErpDocRef(doctype=doctype, name=row["name"], docstatus=row["docstatus"])
                 )
+        if self._purge:
+            await self._purge_cancelled(api_user)
         status = await self._erp.machine_status(MACHINE)
         if status != MachineStatus.PRODUCTION:
             if not self._dry_run:
                 await self._erp.set_machine_status(MACHINE, MachineStatus.PRODUCTION)
             self.lines.append(f"{MACHINE}: {status.value} -> Production")
+
+    async def _list(
+        self, doctype: str, owner: str, status_filter: list, extra_filters: list
+    ) -> list[dict]:
+        try:
+            rows = await self._client.get_list(
+                doctype,
+                [["owner", "=", owner], status_filter, *extra_filters],
+                ["name", "docstatus", "creation"],
+                limit=500,
+            )
+        except ErpError as exc:
+            if doctype not in OPTIONAL_DOCTYPES:
+                raise
+            self.lines.append(f"{'skipped':<12} {doctype}: {exc}")
+            return []
+        return sorted(rows, key=lambda r: r["creation"], reverse=True)
+
+    async def _purge_cancelled(self, owner: str) -> None:
+        """Deletes FloorVox's cancelled documents for a clean demo list. Stock is unaffected: a
+        cancelled document already has no effect. ERPNext may keep one that others link to."""
+        for doctype, extra_filters in FLOORVOX_DOCTYPES.items():
+            if doctype in OPTIONAL_DOCTYPES:
+                continue
+            for row in await self._list(doctype, owner, ["docstatus", "=", 2], extra_filters):
+                self.lines.append(f"{'purge':<12} {doctype} {row['name']}")
+                if self._dry_run:
+                    continue
+                try:
+                    await self._client.delete(doctype, row["name"])
+                except ErpError as exc:
+                    self.lines.append(f"{'kept':<12} {doctype} {row['name']}: {exc}")
+        if self._dry_run:
+            self.lines.append("(documents cancelled above are purged too in a real run)")
 
     async def _reset_doc(self, ref: ErpDocRef) -> None:
         verb = "cancel" if ref.docstatus == DocStatus.SUBMITTED else "delete draft"
@@ -94,10 +131,10 @@ class FloorVoxRecordsReset:
         ]
 
 
-async def main_async(dry_run: bool, keep_log: bool) -> None:
+async def main_async(dry_run: bool, keep_log: bool, purge: bool = False) -> None:
     settings = get_settings()
     gateway = ErpNextGateway.from_settings(settings)
-    reset = DemoPlantReset(gateway, gateway.client, dry_run)
+    reset = DemoPlantReset(gateway, gateway.client, dry_run, purge)
     print("Reset demo plant" + ("  [check only]" if dry_run else "") + "\n")
     try:
         await reset.run()
@@ -132,10 +169,15 @@ def main() -> None:
     parser.add_argument(
         "--keep-log", action="store_true", help="keep the Firestore action log and incidents"
     )
+    parser.add_argument(
+        "--purge",
+        action="store_true",
+        help="also delete FloorVox's cancelled documents in ERPNext (clean lists for a demo)",
+    )
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    asyncio.run(main_async(args.check, args.keep_log))
+    asyncio.run(main_async(args.check, args.keep_log, args.purge))
 
 
 if __name__ == "__main__":

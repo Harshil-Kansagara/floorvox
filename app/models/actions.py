@@ -13,7 +13,7 @@ class ActionKind(StrEnum):
     REJECTION = "rejection"
     HOLD = "hold"
     PURCHASE = "purchase"
-    WORK_ORDER = "work_order"
+    FIX = "fix"
     VERIFICATION = "verification"
     RELEASE = "release"
 

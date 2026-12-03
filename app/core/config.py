@@ -1,7 +1,10 @@
 from functools import lru_cache
 from pathlib import Path
-from pydantic import SecretStr
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.models.policy import PlantRules
 
 # Always read the .env at the repo root, whichever folder the command is run from.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -37,6 +40,19 @@ class Settings(BaseSettings):
     erpnext_api_secret: SecretStr = SecretStr("")
     erpnext_company: str = ""  # empty = the site's first company
 
+    # Plant rules (ADR 0007). Each plant sets its own; the defaults are the demo plant's.
+    plant_reject_rate_limit: float = Field(0.05, gt=0, lt=1)  # above this, propose a hold
+    plant_approval_limit_inr: float = Field(5_000.0, ge=0)  # purchases above need the plant lead
+    plant_undo_window_s: int = Field(120, ge=0)  # how long a committed action can be undone
+
+    @property
+    def plant_rules(self) -> PlantRules:
+        return PlantRules(
+            reject_rate_hold_threshold=self.plant_reject_rate_limit,
+            purchase_approval_limit_inr=self.plant_approval_limit_inr,
+            undo_window_s=self.plant_undo_window_s,
+        )
+
     @property
     def is_cloud(self) -> bool:
         return self.app_env == "cloud"
@@ -47,5 +63,4 @@ class Settings(BaseSettings):
     
 @lru_cache
 def get_settings() -> Settings:
-    """Single shared Settings instance (also used as a FastAPI dependency)."""
     return Settings()

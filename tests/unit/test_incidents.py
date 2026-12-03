@@ -53,19 +53,17 @@ async def test_reject_hold_fix_fails_reopens_second_fix_passes_release() -> None
     refused = await desk.propose_release("s", "CNC-3", "B-217")
     assert not refused.ok and "only after a fix passes" in refused.message
 
-    await yes(desk, await desk.propose_work_order("s", "CNC-3", "reduce cutting load", 10, 0, ""))
+    await yes(desk, await desk.propose_fix("s", "CNC-3", "reduce cutting load", 10, 0, ""))
     approved = await incidents.get(incident.id)
     assert approved.status == IncidentStatus.ACTION_APPROVED
-    assert approved.current_work_order.criteria.defect == "chatter marks"
+    assert approved.current_fix.criteria.defect == "chatter marks"
 
     await yes(desk, await desk.propose_verification("s", "CNC-3", 10, 3))
     reopened = await incidents.get(incident.id)
     assert reopened.status == IncidentStatus.REOPENED and reopened.reopen_count == 1
     assert not reopened.escalated
 
-    await yes(
-        desk, await desk.propose_work_order("s", "CNC-3", "replace spindle bearing", 10, 0, "")
-    )
+    await yes(desk, await desk.propose_fix("s", "CNC-3", "replace spindle bearing", 10, 0, ""))
     await yes(desk, await desk.propose_verification("s", "CNC-3", 10, 0))
     closed = await incidents.get(incident.id)
     assert closed.status == IncidentStatus.CLOSED and closed.closed_at
@@ -93,7 +91,7 @@ async def test_second_failed_fix_escalates() -> None:
     desk, incidents, _ = make()
     await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 45, "chatter marks"))
     for fix in ("reduce load", "change insert"):
-        await yes(desk, await desk.propose_work_order("s", "CNC-3", fix, 10, 0, ""))
+        await yes(desk, await desk.propose_fix("s", "CNC-3", fix, 10, 0, ""))
         await yes(desk, await desk.propose_verification("s", "CNC-3", 10, 2))
     incident = await incidents.open_for_machine("CNC-3")
     assert incident.reopen_count == 2 and incident.escalated
@@ -105,20 +103,20 @@ async def test_trial_needs_an_agreed_fix_and_valid_numbers() -> None:
     assert not (await desk.propose_verification("s", "CNC-3", 10, 0)).ok  # no incident yet
     await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 45, "chatter marks"))
     assert not (await desk.propose_verification("s", "CNC-3", 10, 0)).ok  # no fix agreed
-    await yes(desk, await desk.propose_work_order("s", "CNC-3", "reduce load", 10, 0, ""))
+    await yes(desk, await desk.propose_fix("s", "CNC-3", "reduce load", 10, 0, ""))
     assert not (await desk.propose_verification("s", "CNC-3", 10, 12)).ok
 
 
 async def test_undoing_a_failed_trial_restores_the_fix() -> None:
     desk, incidents, _ = make()
     await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 45, "chatter marks"))
-    await yes(desk, await desk.propose_work_order("s", "CNC-3", "reduce load", 10, 0, ""))
+    await yes(desk, await desk.propose_fix("s", "CNC-3", "reduce load", 10, 0, ""))
     trial = await desk.propose_verification("s", "CNC-3", 10, 3)
     await yes(desk, trial)
     await desk.undo(trial.action.id, "supervisor")
     incident = await incidents.open_for_machine("CNC-3")
     assert incident.status == IncidentStatus.ACTION_APPROVED and incident.reopen_count == 0
-    assert incident.current_work_order.result is None
+    assert incident.current_fix.result is None
 
 
 @pytest.mark.parametrize(

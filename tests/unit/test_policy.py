@@ -125,3 +125,37 @@ async def test_consent_waits_briefly_for_late_transcript() -> None:
     verdict, text = await tracker.wait_for_answer("s1", proposed_at, timeout_s=1.0)
     assert verdict is True and text == "haan"
     await task
+
+
+def test_plant_rules_come_from_settings() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.core.application import FloorVoxApplication
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        plant_reject_rate_limit=0.2,
+        plant_approval_limit_inr=25_000,
+        plant_undo_window_s=300,
+    )
+    engine = PolicyEngine(settings.plant_rules)
+    assert not engine.check_rejection(45, "B-217", 300, 300).suggest_hold  # 15% < 20%
+    assert not engine.check_purchase(1, 18_400, 0).requires_approval
+    app = FloorVoxApplication(settings)
+    rules = TestClient(app.build()).get("/api/plant/rules").json()
+    assert rules == {
+        "reject_rate_hold_threshold": 0.2,
+        "purchase_approval_limit_inr": 25_000,
+        "undo_window_s": 300,
+    }
+
+
+def test_impossible_rules_are_refused() -> None:
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, plant_reject_rate_limit=1.5)

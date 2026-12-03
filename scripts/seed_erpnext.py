@@ -24,6 +24,7 @@ from app.erp.demo_plant import (
     MACHINE,
     MACHINE_DESCRIPTION,
     NEW_WAREHOUSES,
+    QUALITY_PROCEDURE,
     WAREHOUSES,
     DemoItem,
 )
@@ -50,6 +51,7 @@ class DemoPlantSeeder:
                 await self._batch(item)
         await self._opening_stock()
         await self._workstation()
+        await self._quality_procedure()
 
     async def _warehouse(self, role: str, abbr: str, company: str) -> None:
         name = f"{WAREHOUSES[role]} - {abbr}"
@@ -101,6 +103,14 @@ class DemoPlantSeeder:
                 "status": "Production",
                 "description": MACHINE_DESCRIPTION,
             },
+        )
+
+    async def _quality_procedure(self) -> None:
+        """Every Non Conformance needs a Quality Procedure; FloorVox files incidents under this."""
+        await self._ensure(
+            "Quality Procedure",
+            QUALITY_PROCEDURE,
+            {"quality_procedure_name": QUALITY_PROCEDURE},
         )
 
     async def _opening_stock(self) -> None:
@@ -165,6 +175,11 @@ async def main_async(dry_run: bool) -> None:
             print(
                 "Fix: Stock Settings > Serial & Batch Item > tick 'Activate Serial / Batch No for"
                 " Item' and 'Use Serial / Batch Fields', then save."
+            )
+        if "Quality" in str(exc) or "PermissionError" in str(exc) or "Not permitted" in str(exc):
+            print(
+                "Fix: give the FloorVox API user the 'Quality Manager' role (User > Roles), so it"
+                " can create Quality Procedures and Non Conformances. Never System Manager."
             )
         print("Nothing after that step was created. Fix the cause and run the script again.")
         raise SystemExit(1) from None

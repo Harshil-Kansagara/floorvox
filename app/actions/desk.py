@@ -24,6 +24,16 @@ MACHINE_STATUS_ON_COMMIT = {
 }
 
 
+def _release_read_back(batch: str, pieces: float, machine: str, stopped: bool) -> str:
+    parts = []
+    if pieces:
+        parts.append(f"release batch {batch} ({pieces:g} pieces back to Finished Goods)")
+    if stopped:
+        parts.append(f"restart {machine}")
+    text = " and ".join(parts)
+    return text[0].upper() + text[1:] + "."
+
+
 class ActionError(Exception):
     """A decision that cannot be applied (unknown action, wrong state, undo window over)."""
 
@@ -174,7 +184,7 @@ class ActionDesk:
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
 
-    async def propose_work_order(
+    async def propose_fix(
         self,
         session_id: str | None,
         machine: str,
@@ -195,10 +205,10 @@ class ActionDesk:
             allowed_defects=allowed_defects,
             defect=defect or incident.defect,
         )
-        work_order_id = f"WO-{len(incident.work_orders) + 1:02d}-{incident.id[-4:]}"
+        fix_id = f"FX-{len(incident.fixes) + 1:02d}-{incident.id[-4:]}"
         await self._incidents.mark_investigating(incident, f"Fix proposed: {fix}")
         action = self._new(
-            ActionKind.WORK_ORDER,
+            ActionKind.FIX,
             session_id,
             title=f"Fix on {machine}: {fix}",
             read_back=f"Fix on {machine}: {fix}. Success: {criteria.describe()}.",
@@ -206,7 +216,7 @@ class ActionDesk:
             batch=incident.batch,
             reason=fix,
             incident_id=incident.id,
-            details={"criteria": criteria.model_dump(), "work_order_id": work_order_id},
+            details={"criteria": criteria.model_dump(), "fix_id": fix_id},
         )
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
@@ -215,8 +225,8 @@ class ActionDesk:
         self, session_id: str | None, machine: str, trial_pieces: int, defective: int
     ) -> ProposalResult:
         incident = await self._open_incident(machine)
-        work_order = incident.current_work_order if incident else None
-        if work_order is None or work_order.result is not None:
+        fix = incident.current_fix if incident else None
+        if fix is None or fix.result is not None:
             return ProposalResult(
                 ok=False, message=f"No fix on {machine} is waiting for a trial result."
             )
@@ -224,23 +234,23 @@ class ActionDesk:
             return ProposalResult(
                 ok=False, message="Defective pieces must be between 0 and the trial pieces."
             )
-        defect = work_order.criteria.defect or "defects"
+        defect = fix.criteria.defect or "defects"
         action = self._new(
             ActionKind.VERIFICATION,
             session_id,
             title=f"Trial on {machine}: {defective} of {trial_pieces} with {defect}",
-            read_back=f"Trial on {machine} after {work_order.fix}: "
+            read_back=f"Trial on {machine} after {fix.description}: "
             f"{defective} of {trial_pieces} pieces with {defect}.",
             machine=machine,
             batch=incident.batch,
             quantity=trial_pieces,
-            reason=work_order.fix,
+            reason=fix.description,
             incident_id=incident.id,
             details={
                 "trial_pieces": trial_pieces,
                 "defective": defective,
-                "criteria": work_order.criteria.model_dump(),
-                "work_order_id": work_order.id,
+                "criteria": fix.criteria.model_dump(),
+                "fix_id": fix.id,
             },
         )
         await self._store(action)
@@ -259,8 +269,15 @@ class ActionDesk:
         try:
             item_code = await self._erp.batch_item(batch)
             pieces = await self._erp.batch_qty(batch, "quarantine")
+            stopped = await self._erp.machine_status(machine) != MachineStatus.PRODUCTION
         except ErpError as exc:
             return ProposalResult(ok=False, message=str(exc))
+        if not pieces and not stopped:
+            return ProposalResult(
+                ok=False,
+                message=f"Nothing to release: batch {batch} has no pieces on hold and "
+                f"{machine} is already in Production.",
+            )
         refs = []
         if pieces:
             remark = f"FloorVox: release after {incident.id}"
@@ -276,8 +293,7 @@ class ActionDesk:
             ActionKind.RELEASE,
             session_id,
             title=f"Release: batch {batch} and {machine}",
-            read_back=f"Release batch {batch} ({pieces:g} pieces back to Finished Goods) "
-            f"and restart {machine}.",
+            read_back=_release_read_back(batch, pieces, machine, stopped),
             machine=machine,
             batch=batch,
             item_code=item_code,

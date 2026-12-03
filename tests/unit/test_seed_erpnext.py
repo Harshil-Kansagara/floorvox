@@ -64,6 +64,8 @@ async def test_seeds_missing_records_and_opening_stock() -> None:
     assert all(r["item_code"] != "SPR-BRG-7014" for r in receipt["items"])  # bearing stays at 0
     assert site.submitted == ["MAT-STE-1"]
     assert "Warehouse Quarantine - FVD" in run.existing
+    procedure = next(doc for doctype, doc in site.inserted if doctype == "Quality Procedure")
+    assert procedure == {"quality_procedure_name": "FloorVox - Rejected Batch Handling"}
 
 
 async def test_check_mode_changes_nothing() -> None:

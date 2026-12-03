@@ -1,19 +1,30 @@
 from __future__ import annotations
-from datetime import date
+
 import json
 import logging
 import re
+from datetime import date
 from typing import Any
 
 import httpx
 
 from app.core.config import Settings
-from app.erp.demo_plant import WAREHOUSES
+from app.erp.demo_plant import QUALITY_PROCEDURE, WAREHOUSES
 from app.erp.gateway import ErpError, ErpGateway
-from app.models.erp import DocStatus, ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
-
+from app.models.erp import (
+    DocStatus,
+    ErpDocRef,
+    ErpStatus,
+    ItemInfo,
+    MachineStatus,
+    StockLevel,
+)
+from app.models.incidents import NonConformanceRecord
 
 logger = logging.getLogger("floorvox.erp")
+
+NON_CONFORMANCE = "Non Conformance"
+
 
 class FrappeClient:
     """Thin async wrapper over Frappe's REST API with token auth and readable errors."""
@@ -285,6 +296,28 @@ class ErpNextGateway(ErpGateway):
         previous = await self.machine_status(machine)
         await self._client.update("Workstation", machine, {"status": status.value})
         return previous
+
+    async def record_non_conformance(
+        self, record: NonConformanceRecord, existing: str | None
+    ) -> ErpDocRef:
+        values = {
+            "subject": record.subject,
+            "procedure": QUALITY_PROCEDURE,
+            "status": "Resolved" if record.resolved else "Open",
+            "details": record.details,
+            "corrective_action": record.corrective_action,
+        }
+        name = existing
+        if name is None:  # the subject carries the incident ID, so a retry finds the first copy
+            found = await self._client.get_list(
+                NON_CONFORMANCE, [["subject", "=", record.subject]], ["name"], limit=1
+            )
+            name = found[0]["name"] if found else None
+        if name is None:
+            name = (await self._client.insert(NON_CONFORMANCE, values))["name"]
+        else:
+            await self._client.update(NON_CONFORMANCE, name, values)
+        return ErpDocRef(doctype=NON_CONFORMANCE, name=name)
 
     @staticmethod
     def _ref(doctype: str, doc: dict) -> ErpDocRef:

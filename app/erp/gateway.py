@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 from abc import ABC, abstractmethod
 from datetime import date
 
-from app.models.erp import ErpDocRef, ErpStatus, ItemInfo, MachineStatus, StockLevel
+from app.models.erp import (
+    ErpDocRef,
+    ErpStatus,
+    ItemInfo,
+    MachineStatus,
+    StockLevel,
+)
+from app.models.incidents import NonConformanceRecord
 
 
 class ErpError(Exception):
@@ -32,10 +40,9 @@ class ErpGateway(ABC):
 
     async def batch_quantities(self, batch: str) -> dict[str, float]:
         """Pieces of a batch per warehouse role that FloorVox moves stock between."""
-        return {
-            role: await self.batch_qty(batch, role)
-            for role in ("finished", "quarantine", "rejected")
-        }
+        roles = ("finished", "quarantine", "rejected")
+        quantities = await asyncio.gather(*(self.batch_qty(batch, role) for role in roles))
+        return dict(zip(roles, quantities, strict=True))
 
     @abstractmethod
     async def machines(self) -> dict[str, MachineStatus]:
@@ -78,3 +85,9 @@ class ErpGateway(ABC):
     @abstractmethod
     async def set_machine_status(self, machine: str, status: MachineStatus) -> MachineStatus:
         """Sets the status and returns the previous one."""
+
+    @abstractmethod
+    async def record_non_conformance(
+        self, record: NonConformanceRecord, existing: str | None
+    ) -> ErpDocRef:
+        """Creates the Non Conformance (or updates `existing`) and returns it."""

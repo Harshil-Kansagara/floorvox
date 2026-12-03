@@ -11,7 +11,7 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
    Gemini Live model and streams 24 kHz reply audio back the same way, interrupted at once when the
    supervisor talks over it (barge-in).
 3. Tools read and write the plant: stock, purchasing and machine status in ERPNext through the
-   `ErpGateway` (ADR 0006), and FloorVox's own incidents and work orders in Firestore.
+   `ErpGateway` (ADR 0006), and FloorVox's own incidents and fixes in Firestore.
 4. Every write goes through the policy engine: propose → read-back → confirm → ledger (Firestore).
 5. The diagnosis step calls the knowledge agent, grounded in SOPs and past fixes via Agent Search.
 6. Plant heads ask the same knowledge agent questions in the Gemini Enterprise app.
@@ -33,7 +33,7 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 | Agents | `app/agents` | `FloorAgentFactory`, `PromptLibrary` (later `KnowledgeAgent`, `Reporter`) | Build and configure ADK agents |
 | Voice | `app/voice` | `VoiceSession`, `AdkLiveRunner`, `LiveRunConfigFactory`, `TurnTimer`, `LatencyRecorder` | Bridge browser and agent, turn-taking, latency |
 | Actions | `app/actions` | `ActionDesk`, `ActionLedger` → `FirestoreActionLedger`, `InMemoryActionLedger`; `ActionEvents` | Propose, confirm, discard, undo, approve; the action log |
-| Incidents | `app/incidents` | `IncidentDesk`, `OutcomeVerifier`, `IncidentRepository` → `FirestoreIncidentRepository`, `InMemoryIncidentRepository` | Incident lifecycle driven by confirmed actions; code, not the model, decides close or reopen |
+| Incidents | `app/incidents` | `IncidentDesk`, `OutcomeVerifier`, `NonConformanceMirror`, `IncidentRepository` → `FirestoreIncidentRepository`, `InMemoryIncidentRepository` | Incident lifecycle driven by confirmed actions; code, not the model, decides close or reopen |
 | Policy | `app/policy` | `PolicyEngine`, `PlantRules`, `ConsentTracker` | Deterministic plant rules and the check for a spoken yes |
 | Tools | `app/tools` | `PlantToolkit` | ADK function tools the floor agent calls; thin wrappers over `ActionDesk` |
 | ERP | `app/erp` | `ErpGateway` (abstract) → `ErpNextGateway`, `InMemoryErpGateway`; `ErpGatewayFactory` | Stock, purchasing and machine status in the plant's ERP |

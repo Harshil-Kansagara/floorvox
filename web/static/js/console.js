@@ -71,7 +71,7 @@ const KIND_ICONS = {
   rejection: "cancel_presentation",
   hold: "lock",
   purchase: "shopping_cart_checkout",
-  work_order: "build",
+  fix: "build",
   verification: "fact_check",
   release: "lock_open",
 };
@@ -223,12 +223,12 @@ function renderIncident(incidents) {
     incident.reopen_count ? `<span class="rounded bg-error-container px-2 py-0.5 text-label-sm uppercase text-on-error-container">Reopened ×${incident.reopen_count}</span>` : "",
     incident.escalated ? `<span class="rounded bg-error px-2 py-0.5 text-label-sm uppercase text-on-error">Escalated to plant lead</span>` : "",
   ].join("");
-  const fixes = incident.work_orders.map((wo) => {
-    const result = wo.result
-      ? `<span class="${wo.result.passed ? "text-tertiary" : "text-error"} font-bold">${wo.result.passed ? "Passed" : "Failed"} · ${wo.result.defective}/${wo.result.trial_pieces}</span>`
+  const fixes = incident.fixes.map((fx) => {
+    const result = fx.result
+      ? `<span class="${fx.result.passed ? "text-tertiary" : "text-error"} font-bold">${fx.result.passed ? "Passed" : "Failed"} · ${fx.result.defective}/${fx.result.trial_pieces}</span>`
       : `<span class="text-secondary font-bold">Waiting for trial</span>`;
     return `<li class="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low px-space-sm py-2 text-body-sm">
-      <span><span class="font-mono text-label-sm text-on-surface-variant">${esc(wo.id)}</span> ${esc(wo.fix)}</span>${result}</li>`;
+      <span><span class="font-mono text-label-sm text-on-surface-variant">${esc(fx.id)}</span> ${esc(fx.description)}</span>${result}</li>`;
   }).join("");
   const timeline = incident.timeline.slice().reverse().map((t) => `
     <li class="flex gap-2 text-body-sm">
@@ -241,8 +241,21 @@ function renderIncident(incidents) {
       <span class="text-body-sm text-on-surface-variant">${esc(incident.defect)}</span></div>
     <div class="flex flex-wrap items-center gap-1">${stepper}</div>
     ${flags ? `<div class="flex flex-wrap gap-2">${flags}</div>` : ""}
+    ${erpCopy(incident)}
     ${fixes ? `<ul class="flex flex-col gap-1">${fixes}</ul>` : ""}
     <ol class="flex max-h-72 flex-col gap-2 overflow-y-auto">${timeline}</ol>`;
+}
+
+function erpCopy(incident) {
+  if (incident.erp_error) {
+    return `<div class="flex items-start gap-1.5 rounded-lg bg-error-container px-space-sm py-2 text-body-sm text-on-error-container">
+      <span class="material-symbols-outlined text-[18px]">sync_problem</span>
+      <span>ERPNext copy not saved: ${esc(incident.erp_error)}. FloorVox retries on the next change.</span></div>`;
+  }
+  if (!incident.erp_ref) return "";
+  const state = incident.status === "closed" ? "Resolved" : "Open";
+  return `<span class="flex w-fit items-center gap-1 rounded bg-surface-container-high px-2 py-0.5 text-label-sm text-primary">
+    <span class="material-symbols-outlined text-[16px]">verified_user</span>ERPNext Non Conformance ${esc(incident.erp_ref.name)} · ${state}</span>`;
 }
 
 async function refreshIncidents() {
@@ -253,6 +266,21 @@ async function refreshIncidents() {
   }
 }
 
+async function showRules() {
+  try {
+    const r = await (await fetch("/api/plant/rules")).json();
+    const minutes = r.undo_window_s % 60 ? `${r.undo_window_s} s` : `${r.undo_window_s / 60} min`;
+    $("rules").innerHTML = [
+      `Reject rate above <b class="text-primary">${Math.round(r.reject_rate_hold_threshold * 1000) / 10}%</b> → propose a hold`,
+      `Purchase above <b class="text-primary">₹${Math.round(r.purchase_approval_limit_inr).toLocaleString("en-IN")}</b> → plant lead approves`,
+      `Undo allowed for <b class="text-primary">${minutes}</b> after a commit`,
+    ].map((line) => `<li>${line}</li>`).join("");
+  } catch {
+    /* shown as "–" */
+  }
+}
+
+showRules();
 refreshActions();
 setInterval(refreshActions, 3000);
 refreshIncidents();

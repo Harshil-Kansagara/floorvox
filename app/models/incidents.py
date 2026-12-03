@@ -1,7 +1,11 @@
+from __future__ import annotations
+
 from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
+
+from app.models.erp import ErpDocRef
 
 
 class IncidentStatus(StrEnum):
@@ -19,11 +23,11 @@ class IncidentStatus(StrEnum):
     
 class SuccessCriteria(BaseModel):
     """Agreed before the fix, so nobody moves the goalposts after it."""
+
     trial_pieces: int = 10
-    allowed_defects: int = 10
+    allowed_defects: int = 0
     defect: str = ""
-    
-    def describe(self) -> bool:
+    def describe(self) -> str:
         what = f" with {self.defect}" if self.defect else " defective"
         return f"{self.trial_pieces} trial pieces, at most {self.allowed_defects}{what}"
 
@@ -38,10 +42,11 @@ class TimelineEntry(BaseModel):
     note: str
     by: str | None = None
 
-class WorkOrder(BaseModel):
-    """A fix tried on the machine. Lives in FloorVox; links to the ERP documents it uses."""    
+class Fix(BaseModel):
+    """A fix tried on the machine. Lives in FloorVox; links to the ERP documents it uses."""
+
     id: str
-    fix: str
+    description: str
     criteria: SuccessCriteria
     approved_at: datetime
     approved_by: str | None = None
@@ -56,11 +61,21 @@ class Incident(BaseModel):
     opened_at: datetime
     closed_at: datetime | None = None
     timeline: list[TimelineEntry] = Field(default_factory=list)
-    work_orders: list[WorkOrder] = Field(default_factory=list)
+    fixes: list[Fix] = Field(default_factory=list)
     action_ids: list[str] = Field(default_factory=list)
     reopen_count: int = 0
     escalated: bool = False
+    erp_ref: ErpDocRef | None = None
+    erp_error: str | None = None
 
     @property
-    def current_work_order(self) -> WorkOrder | None:
-        return self.work_orders[-1] if self.work_orders else None
+    def current_fix(self) -> Fix | None:
+        return self.fixes[-1] if self.fixes else None
+
+class NonConformanceRecord(BaseModel):
+    """FloorVox's copy of one incident in ERPNext's Quality module (doctype Non Conformance)."""
+
+    subject: str
+    details: str
+    corrective_action: str
+    resolved: bool

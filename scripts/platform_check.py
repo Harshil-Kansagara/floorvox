@@ -293,7 +293,7 @@ class PlatformCheck:
                 print(f"  {model:<36} {location:<12} {ms:>6} ms")
         best = self._best_live()
         if best:
-            print(f"\nRecommended: LIVE_MODEL={best[0]}  GOOGLE_CLOUD_LOCATION={best[1]}")
+            print(f"\nRecommended: LIVE_MODEL={best[0]}  LIVE_MODEL_LOCATION={best[1]}")
         print(f"Listen to the replies in {OUT_DIR}/ and send me results.json.")
 
 

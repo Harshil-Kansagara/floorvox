@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -13,12 +13,14 @@ from app.agents.floor_agent import FloorAgentFactory
 from app.api.actions import ActionsController
 from app.api.health import HealthController
 from app.api.incidents import IncidentsController
+from app.api.plant_rules import PlantRulesController
 from app.api.voice import MetricsController, VoiceController
 from app.core.config import Settings
 from app.core.logging import LoggingConfigurator
 from app.erp.factory import ErpGatewayFactory
 from app.erp.gateway import ErpGateway
 from app.incidents.desk import IncidentDesk
+from app.incidents.erp_mirror import NonConformanceMirror
 from app.incidents.factory import IncidentRepositoryFactory
 from app.incidents.repository import IncidentRepository
 from app.policy.consent import ConsentTracker
@@ -48,13 +50,14 @@ class FloorVoxApplication:
         LoggingConfigurator(settings).configure()
         self.erp = erp or ErpGatewayFactory(settings).build()
         events, consent = ActionEvents(), ConsentTracker()
+        incident_repository = incident_repository or IncidentRepositoryFactory(settings).build()
         self.incidents = IncidentDesk(
-            incident_repository or IncidentRepositoryFactory(settings).build()
+            incident_repository, mirror=NonConformanceMirror(self.erp, incident_repository)
         )
         self.desk = ActionDesk(
-            self.erp, 
-            ledger or ActionLedgerFactory(settings).build(), 
-            PolicyEngine(), 
+            self.erp,
+            ledger or ActionLedgerFactory(settings).build(),
+            PolicyEngine(settings.plant_rules),
             events,
             incidents=self.incidents,
         )
@@ -69,6 +72,7 @@ class FloorVoxApplication:
             MetricsController(recorder),
             ActionsController(self.desk),
             IncidentsController(self.incidents),
+            PlantRulesController(settings.plant_rules),
         ]
 
     @asynccontextmanager

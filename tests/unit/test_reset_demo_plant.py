@@ -15,13 +15,25 @@ class FakeSite:
         self.deleted: list[str] = []
         self.list_filters: list = []
         self.status = "Problem"
+        self.quality_forbidden = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
         if path.endswith("get_logged_user"):
             return httpx.Response(200, json={"message": "floorvox-api@example.com"})
         if path == "/api/resource/Stock Entry" and method == "GET":
-            self.list_filters.append(json.loads(request.url.params["filters"]))
+            filters = json.loads(request.url.params["filters"])
+            if ["docstatus", "=", 2] in filters:
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {"name": "STE-0", "docstatus": 2, "creation": "2026-12-02 10:00:00"},
+                            {"name": "STE-L", "docstatus": 2, "creation": "2026-12-02 11:00:00"},
+                        ]
+                    },
+                )
+            self.list_filters.append(filters)
             return httpx.Response(
                 200,
                 json={
@@ -34,9 +46,20 @@ class FakeSite:
             )
         if path == "/api/resource/Material Request" and method == "GET":
             return httpx.Response(200, json={"data": []})
+        if path == "/api/resource/Non Conformance" and method == "GET":
+            if self.quality_forbidden:
+                return httpx.Response(403, json={"exc_type": "PermissionError"})
+            return httpx.Response(
+                200,
+                json={"data": [{"name": "QA-NC-1", "docstatus": 0, "creation": "2026-12-03"}]},
+            )
         if path == "/api/method/frappe.client.cancel":
             self.cancelled.append(json.loads(request.content)["name"])
             return httpx.Response(200, json={"message": None})
+        if method == "DELETE" and path.endswith("/STE-L"):
+            return httpx.Response(
+                417, json={"exc_type": "LinkExistsError", "exception": "Linked with GL Entry"}
+            )
         if method == "DELETE":
             self.deleted.append(path.rsplit("/", 1)[1])
             return httpx.Response(202, json={"message": "ok"})
@@ -51,7 +74,7 @@ async def test_reset_cancels_newest_first_and_restores_machine() -> None:
     site = FakeSite()
     client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
     await DemoPlantReset(ErpNextGateway(client), client, dry_run=False).run()
-    assert site.deleted == ["STE-3"]
+    assert site.deleted == ["STE-3", "QA-NC-1"]
     assert site.cancelled == ["STE-2", "STE-1"]
     assert site.status == "Production"
     filters = site.list_filters[0]
@@ -65,7 +88,7 @@ async def test_check_mode_changes_nothing() -> None:
     reset = DemoPlantReset(ErpNextGateway(client), client, dry_run=True)
     await reset.run()
     assert site.cancelled == [] and site.deleted == [] and site.status == "Problem"
-    assert len(reset.lines) == 4
+    assert len(reset.lines) == 5
 
 
 async def test_records_reset_clears_log_and_incidents_unless_checking() -> None:
@@ -89,3 +112,22 @@ async def test_records_reset_clears_log_and_incidents_unless_checking() -> None:
     lines = await FloorVoxRecordsReset(ledger, incidents).run()
     assert lines == ["cleared the action log (1 actions)", "cleared incidents (1)"]
     assert await ledger.recent() == [] and await incidents.recent() == []
+
+
+async def test_purge_deletes_cancelled_documents_and_reports_what_erpnext_keeps() -> None:
+    site = FakeSite()
+    client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
+    reset = DemoPlantReset(ErpNextGateway(client), client, dry_run=False, purge=True)
+    await reset.run()
+    assert "STE-0" in site.deleted and "STE-L" not in site.deleted
+    assert any(line.startswith("kept") and "STE-L" in line for line in reset.lines)
+
+
+async def test_reset_continues_when_the_quality_module_is_not_readable() -> None:
+    site = FakeSite()
+    site.quality_forbidden = True
+    client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
+    reset = DemoPlantReset(ErpNextGateway(client), client, dry_run=False)
+    await reset.run()
+    assert site.cancelled == ["STE-2", "STE-1"] and site.status == "Production"
+    assert any(line.startswith("skipped") and "Non Conformance" in line for line in reset.lines)

@@ -31,7 +31,7 @@ fields: holds and rejections use warehouses and the standard Workstation status.
 
 ## Not used
 - **Maintenance Visit** requires a customer; it records service visits to customers, not repairs of
-  the plant's own machines. FloorVox keeps its maintenance work orders in Firestore and links them to
+  the plant's own machines. FloorVox keeps its maintenance fixes in Firestore and links them to
   the ERP documents they use (purchase request, stock moves).
 - **Quality Inspection** requires a reference document and is deferred; the rejection's Stock Entry is
   the auditable record for now.

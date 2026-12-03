@@ -35,7 +35,10 @@ DOCTYPES = [
     "Quality Inspection",
     "Stock Entry",
     "Maintenance Visit",
+    "Quality Procedure",
+    "Non Conformance",
 ]
+NON_CONFORMANCE_FIELDS = {"subject", "procedure", "status", "details", "corrective_action"}
 OUT = Path(__file__).resolve().parents[1] / "spike_out" / "erpnext_schema.json"
 
 
@@ -49,6 +52,7 @@ class DoctypeReport:
     choices: dict[str, list[str]] = field(default_factory=dict)
     links: dict[str, str] = field(default_factory=dict)
     sample_count: int | None = None
+    fields: list[str] = field(default_factory=list)
 
 
 class ErpNextProbe:
@@ -98,6 +102,8 @@ class ErpNextProbe:
         report.submittable = bool(doc.get("is_submittable"))
         for f in doc.get("fields", []):
             fieldname, fieldtype = f.get("fieldname"), f.get("fieldtype")
+            if fieldname:
+                report.fields.append(fieldname)
             if f.get("reqd"):
                 report.required.append(fieldname)
             if fieldtype == "Select" and f.get("options"):
@@ -128,6 +134,13 @@ def main() -> None:
             f"records={report.sample_count}"
         )
         print(f"  [{status}] {name:<20} {detail}")
+        if name == "Non Conformance" and report.readable:
+            missing = sorted(NON_CONFORMANCE_FIELDS - set(report.fields))
+            print(
+                f"        FloorVox fields: {'all present' if not missing else f'MISSING {missing}'}"
+            )
+        if not report.readable and name in ("Quality Procedure", "Non Conformance"):
+            print("        give the API user the 'Quality Manager' role")
         for fieldname in ("status", "material_request_type", "inspection_type", "purpose"):
             if fieldname in report.choices:
                 print(f"        {fieldname}: {report.choices[fieldname]}")

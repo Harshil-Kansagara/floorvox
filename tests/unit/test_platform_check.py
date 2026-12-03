@@ -1,3 +1,5 @@
+"""Exercises the probe against a fake Live session built from real google-genai types."""
+
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -65,4 +67,3 @@ def test_recommendation_uses_median_not_single_fastest_sample() -> None:
     ]
     assert check._live_medians()[("gemini-3.8-live", "asia-south1")] == 621
     assert check._best_live() == ("gemini-3.8-live", "asia-south1")
-

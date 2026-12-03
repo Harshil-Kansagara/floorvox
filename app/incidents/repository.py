@@ -2,13 +2,23 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Self
 
+from app.models.erp import ErpDocRef
 from app.models.incidents import Incident
+
+ERP_FIELDS = {"erp_ref", "erp_error"}
 
 COLLECTION = "incidents"
 
+
 class IncidentRepository(ABC):
     @abstractmethod
-    async def save(self, incident: Incident) -> None: ...
+    async def save(self, incident: Incident) -> None:
+        """Saves the lifecycle; keeps the stored ERP link fields."""
+
+    @abstractmethod
+    async def set_erp_link(
+        self, incident_id: str, ref: ErpDocRef | None, error: str | None
+    ) -> None: ...
 
     @abstractmethod
     async def get(self, incident_id: str) -> Incident | None: ...
@@ -32,7 +42,15 @@ class InMemoryIncidentRepository(IncidentRepository):
         self._items: dict[str, Incident] = {}
 
     async def save(self, incident: Incident) -> None:
-        self._items[incident.id] = incident.model_copy(deep=True)
+        stored = self._items.get(incident.id)
+        erp = {f: getattr(stored, f) for f in ERP_FIELDS} if stored else {}
+        self._items[incident.id] = incident.model_copy(deep=True, update=erp)
+
+    async def set_erp_link(
+        self, incident_id: str, ref: ErpDocRef | None, error: str | None
+    ) -> None:
+        if incident_id in self._items:
+            self._items[incident_id].erp_ref, self._items[incident_id].erp_error = ref, error
 
     async def get(self, incident_id: str) -> Incident | None:
         item = self._items.get(incident_id)
@@ -58,7 +76,15 @@ class FirestoreIncidentRepository(IncidentRepository):
         return cls(firestore.AsyncClient(project=project, database=database))
 
     async def save(self, incident: Incident) -> None:
-        await self._collection.document(incident.id).set(incident.model_dump(mode="json"))
+        data = incident.model_dump(mode="json", exclude=ERP_FIELDS)
+        await self._collection.document(incident.id).set(data, merge=True)
+
+    async def set_erp_link(
+        self, incident_id: str, ref: ErpDocRef | None, error: str | None
+    ) -> None:
+        await self._collection.document(incident_id).update(
+            {"erp_ref": ref.model_dump(mode="json") if ref else None, "erp_error": error}
+        )
 
     async def get(self, incident_id: str) -> Incident | None:
         snapshot = await self._collection.document(incident_id).get()

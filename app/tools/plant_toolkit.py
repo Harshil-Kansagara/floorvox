@@ -5,7 +5,7 @@ from google.adk.tools import ToolContext
 from app.actions.desk import ActionDesk, ActionError
 from app.erp.demo_plant import ITEMS
 from app.erp.gateway import ErpError, ErpGateway
-from app.incidents.desk import IncidentDesk
+from app.incidents.desk import IncidentDesk, MachineUnclear
 from app.models.actions import Action, ActionKind
 from app.models.incidents import IncidentStatus
 from app.policy.consent import ConsentTracker
@@ -160,21 +160,24 @@ class PlantToolkit:
         )
         return self._proposal(result.ok, result.message, result.action)
 
-    async def incident_status(self, machine: str) -> dict:
+    async def incident_status(self, machine: str = "") -> dict:
         """The open incident on a machine: its status, the fixes tried and their results, and
         what is waiting. Use it before proposing a fix or recording a trial result.
 
         Args:
-            machine: Machine ID, e.g. "CNC-3".
+            machine: Machine ID, e.g. "CNC-3". Leave empty if the supervisor did not name one.
         """
-        incident = (
-            await self._incidents.open_for_machine(machine.upper()) if self._incidents else None
-        )
+        try:
+            machine = await self._machine(machine)
+        except MachineUnclear as exc:
+            return {"open": False, "message": str(exc)}
+        incident = await self._incidents.open_for_machine(machine) if self._incidents else None
         if incident is None:
-            return {"open": False, "message": f"No open incident on {machine.upper()}."}
+            return {"open": False, "message": f"No open incident on {machine}."}
         return {
             "open": True,
             "incident_id": incident.id,
+            "machine": incident.machine,
             "status": incident.status.value,
             "batch": incident.batch,
             "defect": incident.defect,
@@ -182,69 +185,99 @@ class PlantToolkit:
             "escalated": incident.escalated,
             "fixes": [
                 {
-                    "work_order": wo.id,
-                    "fix": wo.fix,
-                    "criteria": wo.criteria.describe(),
+                    "fix_id": fix.id,
+                    "fix": fix.description,
+                    "criteria": fix.criteria.describe(),
                     "result": None
-                    if wo.result is None
-                    else ("passed" if wo.result.passed else "failed")
-                    + f" ({wo.result.defective} of {wo.result.trial_pieces} defective)",
+                    if fix.result is None
+                    else ("passed" if fix.result.passed else "failed")
+                    + f" ({fix.result.defective} of {fix.result.trial_pieces} defective)",
                 }
-                for wo in incident.work_orders
+                for fix in incident.fixes
             ],
         }
 
     async def propose_fix(
         self,
-        machine: str,
         fix: str,
         trial_pieces: int,
         allowed_defects: int,
         tool_context: ToolContext,
+        machine: str = "",
     ) -> dict:
-        """Proposes a fix (work order) for the machine's open incident, with its success
+        """Proposes a fix for the machine's open incident, with its success
         criteria agreed now: how many trial pieces to run and how many may still be defective.
         Draft only. Read back the fix and the criteria, then ask for confirmation.
 
         Args:
-            machine: Machine ID, e.g. "CNC-3".
             fix: What will be done, in the supervisor's words, e.g. "reduce cutting load".
             trial_pieces: Pieces to run after the fix to check it, usually 10.
             allowed_defects: Defective pieces still acceptable in the trial, usually 0.
+            machine: Machine ID, e.g. "CNC-3". Leave empty if the supervisor did not name one.
         """
-        result = await self._desk.propose_work_order(
-            _session_id(tool_context), machine.upper(), fix, trial_pieces, allowed_defects, ""
+        try:
+            machine = await self._machine(machine)
+        except MachineUnclear as exc:
+            return {"ok": False, "message": str(exc)}
+        result = await self._desk.propose_fix(
+            _session_id(tool_context), machine, fix, trial_pieces, allowed_defects, ""
         )
         return self._proposal(result.ok, result.message, result.action)
 
     async def report_trial_result(
-        self, machine: str, trial_pieces: int, defective_pieces: int, tool_context: ToolContext
+        self,
+        trial_pieces: int,
+        defective_pieces: int,
+        tool_context: ToolContext,
+        machine: str = "",
     ) -> dict:
         """Proposes recording the trial run after a fix. Draft only; once confirmed, FloorVox's
         verifier checks it against the agreed criteria and closes or reopens the incident.
 
         Args:
-            machine: Machine ID, e.g. "CNC-3".
             trial_pieces: How many pieces were run, e.g. 10.
             defective_pieces: How many of them still had the defect, e.g. 3.
+            machine: Machine ID, e.g. "CNC-3". Leave empty if the supervisor did not name one.
         """
+        try:
+            machine = await self._machine(machine)
+        except MachineUnclear as exc:
+            return {"ok": False, "message": str(exc)}
         result = await self._desk.propose_verification(
-            _session_id(tool_context), machine.upper(), trial_pieces, defective_pieces
+            _session_id(tool_context), machine, trial_pieces, defective_pieces
         )
         return self._proposal(result.ok, result.message, result.action)
 
-    async def propose_release(self, machine: str, batch: str, tool_context: ToolContext) -> dict:
+    async def propose_release(
+        self, tool_context: ToolContext, machine: str = "", batch: str = ""
+    ) -> dict:
         """Proposes releasing a held batch back to Finished Goods and restarting the machine.
         Allowed only after a fix passed verification. Draft only.
 
         Args:
-            machine: Machine ID, e.g. "CNC-3".
-            batch: Batch number, e.g. "B-217".
+            machine: Machine ID, e.g. "CNC-3". Leave empty if the supervisor did not name one.
+            batch: Batch number, e.g. "B-217". Leave empty to use the incident's batch.
         """
+        try:
+            machine = await self._machine(machine)
+        except MachineUnclear as exc:
+            return {"ok": False, "message": str(exc)}
+        if not batch.strip():
+            latest = next(
+                (i for i in await self._incidents.recent(50) if i.machine == machine), None
+            )
+            batch = (latest.batch if latest else None) or ""
         result = await self._desk.propose_release(
-            _session_id(tool_context), machine.upper(), batch.upper()
+            _session_id(tool_context), machine, batch.strip().upper()
         )
         return self._proposal(result.ok, result.message, result.action)
+
+    async def _machine(self, machine: str) -> str:
+        if self._incidents is None:
+            if not machine.strip():
+                raise MachineUnclear("Ask which machine.")
+            return machine.strip().upper()
+        return await self._incidents.resolve_machine(machine)
 
     async def confirm_action(self, action_id: str, tool_context: ToolContext) -> dict:
         """Commits a proposed action. Call only right after the supervisor clearly said yes
@@ -289,7 +322,7 @@ class PlantToolkit:
         return self._decision(action)
 
     async def undo_action(self, action_id: str, tool_context: ToolContext) -> dict:
-        """Undoes a committed action (within 2 minutes) when the supervisor asks to undo it.
+        """Undoes a committed action, within the plant's undo window, when the supervisor asks.
 
         Args:
             action_id: The action_id of the committed action.

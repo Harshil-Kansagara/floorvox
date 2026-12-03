@@ -19,8 +19,11 @@ class FakeDoc:
     def __init__(self, store: dict, key: str) -> None:
         self._store, self._key = store, key
 
-    async def set(self, data: dict) -> None:
-        self._store[self._key] = data
+    async def set(self, data: dict, merge: bool = False) -> None:
+        self._store[self._key] = {**self._store.get(self._key, {}), **data} if merge else data
+
+    async def update(self, data: dict) -> None:
+        self._store[self._key].update(data)
 
     async def get(self) -> FakeSnapshot:
         return FakeSnapshot(self._store.get(self._key))

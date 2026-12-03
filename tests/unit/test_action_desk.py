@@ -129,28 +129,28 @@ async def test_committed_rejection_is_linked_to_its_incident() -> None:
 
 async def test_fix_needs_an_open_incident_and_sensible_criteria() -> None:
     desk, _, _ = make_with_incidents()
-    none_open = await desk.propose_work_order("s1", "CNC-3", "reduce load", 10, 0, "")
+    none_open = await desk.propose_fix("s1", "CNC-3", "reduce load", 10, 0, "")
     assert not none_open.ok and "no open incident" in none_open.message
     await commit(desk, await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks"))
     for trial, allowed in ((0, 0), (10, 10), (10, -1)):
-        assert not (await desk.propose_work_order("s1", "CNC-3", "x", trial, allowed, "")).ok
+        assert not (await desk.propose_fix("s1", "CNC-3", "x", trial, allowed, "")).ok
 
 
 async def test_fix_read_back_states_the_criteria_and_nothing_changes_before_yes() -> None:
     desk, _, incidents = make_with_incidents()
     await commit(desk, await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks"))
-    proposal = await desk.propose_work_order("s1", "CNC-3", "reduce cutting load", 10, 0, "")
+    proposal = await desk.propose_fix("s1", "CNC-3", "reduce cutting load", 10, 0, "")
     assert proposal.action.read_back == (
         "Fix on CNC-3: reduce cutting load. Success: 10 trial pieces, at most 0 with chatter marks."
     )
     assert proposal.action.erp_refs == []  # a fix is FloorVox's record, not an ERP document
-    assert (await incidents.open_for_machine("CNC-3")).work_orders == []
+    assert (await incidents.open_for_machine("CNC-3")).fixes == []
 
 
 async def test_trial_is_refused_once_the_fix_already_has_a_result() -> None:
     desk, _, _ = make_with_incidents()
     await commit(desk, await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks"))
-    await commit(desk, await desk.propose_work_order("s1", "CNC-3", "reduce load", 10, 0, ""))
+    await commit(desk, await desk.propose_fix("s1", "CNC-3", "reduce load", 10, 0, ""))
     await commit(desk, await desk.propose_verification("s1", "CNC-3", 10, 3))
     again = await desk.propose_verification("s1", "CNC-3", 10, 0)
     assert not again.ok and "No fix on CNC-3 is waiting" in again.message
@@ -163,10 +163,13 @@ async def test_release_moves_stock_back_and_restarts_machine_and_undo_reverses_i
     refused = await desk.propose_release("s1", "CNC-3", "B-217")
     assert not refused.ok and refused.action is None
 
-    await commit(desk, await desk.propose_work_order("s1", "CNC-3", "replace bearing", 10, 0, ""))
+    await commit(desk, await desk.propose_fix("s1", "CNC-3", "replace bearing", 10, 0, ""))
     await commit(desk, await desk.propose_verification("s1", "CNC-3", 10, 0))
     release = await desk.propose_release("s1", "CNC-3", "B-217")
     assert release.ok and release.action.quantity == 255
+    assert release.action.read_back == (
+        "Release batch B-217 (255 pieces back to Finished Goods) and restart CNC-3."
+    )
     assert release.action.erp_refs[0].docstatus == DocStatus.DRAFT
     assert await erp.batch_qty("B-217", "quarantine") == 255  # draft only
 
@@ -183,6 +186,27 @@ async def test_release_moves_stock_back_and_restarts_machine_and_undo_reverses_i
 
 async def test_desk_without_incidents_refuses_incident_actions() -> None:
     desk, _, _, _ = make()
-    assert not (await desk.propose_work_order("s1", "CNC-3", "x", 10, 0, "")).ok
+    assert not (await desk.propose_fix("s1", "CNC-3", "x", 10, 0, "")).ok
     assert not (await desk.propose_verification("s1", "CNC-3", 10, 0)).ok
     assert not (await desk.propose_release("s1", "CNC-3", "B-217")).ok
+
+
+async def test_release_is_refused_when_nothing_was_held() -> None:
+    desk, erp, _ = make_with_incidents()
+    await commit(desk, await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks"))
+    await commit(desk, await desk.propose_fix("s1", "CNC-3", "replace bearing", 10, 0, ""))
+    await commit(desk, await desk.propose_verification("s1", "CNC-3", 10, 0))
+    release = await desk.propose_release("s1", "CNC-3", "B-217")
+    assert not release.ok and "Nothing to release" in release.message
+    assert await erp.batch_qty("B-217", "finished") == 255
+
+
+async def test_release_only_restarts_the_machine_when_no_pieces_are_held() -> None:
+    desk, erp, _ = make_with_incidents()
+    await commit(desk, await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks"))
+    await erp.set_machine_status("CNC-3", MachineStatus.PROBLEM)  # stopped by hand in the ERP
+    await commit(desk, await desk.propose_fix("s1", "CNC-3", "replace bearing", 10, 0, ""))
+    await commit(desk, await desk.propose_verification("s1", "CNC-3", 10, 0))
+    release = await desk.propose_release("s1", "CNC-3", "B-217")
+    assert release.ok and release.action.read_back == "Restart CNC-3."
+    assert release.action.erp_refs == []

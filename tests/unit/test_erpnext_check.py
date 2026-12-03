@@ -31,7 +31,11 @@ def handler(request: httpx.Request) -> httpx.Response:
 
 def make_probe() -> ec.ErpNextProbe:
     settings = Settings(
-        app_env="test", erpnext_url="https://erp.test", erpnext_api_key="k", erpnext_api_secret="s"
+        _env_file=None,
+        app_env="test",
+        erpnext_url="https://erp.test",
+        erpnext_api_key="k",
+        erpnext_api_secret="s",
     )
     probe = ec.ErpNextProbe(settings)
     probe._client = httpx.Client(
@@ -57,5 +61,5 @@ def test_reports_missing_permission() -> None:
 
 
 def test_secrets_are_not_printed_in_settings() -> None:
-    settings = Settings(app_env="test", erpnext_api_secret="top-secret")
+    settings = Settings(_env_file=None, app_env="test", erpnext_api_secret="top-secret")
     assert "top-secret" not in repr(settings)

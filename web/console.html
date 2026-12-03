@@ -165,7 +165,7 @@
                         <span class="material-symbols-outlined text-[36px] text-outline">pending_actions</span>
                         <span class="text-headline-md text-primary">No actions yet</span>
                         <span class="text-body-sm text-on-surface-variant">
-                          Rejections, holds, work orders and purchase requests appear here the moment a
+                          Rejections, holds, fixes and purchase requests appear here the moment a
                           supervisor confirms them by voice. Each row shows who decided and can be undone.
                         </span>
                       </div>
@@ -213,6 +213,15 @@
             <span id="erp-chip" class="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-container px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">
               <span id="erp-dot" class="h-2 w-2 rounded-full bg-outline"></span><span id="erp-state">–</span>
             </span>
+          </div>
+
+          <!-- Plant rules in force -->
+          <div class="flex flex-col gap-space-xs rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[20px] text-secondary">shield</span>
+              <span class="text-headline-md text-primary">Plant rules</span>
+            </div>
+            <ul id="rules" class="flex flex-col gap-1 text-body-sm text-on-surface-variant"><li>–</li></ul>
           </div>
 
           <!-- Incident dossier -->

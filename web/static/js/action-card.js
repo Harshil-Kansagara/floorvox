@@ -8,10 +8,12 @@ const VERBS = {
   rejection: (a) => `Record ${a.quantity} rejected`,
   hold: () => "Hold batch and machine",
   purchase: () => "Raise purchase request",
-  work_order: () => "Agree this fix",
+  fix: () => "Agree this fix",
   verification: () => "Record trial result",
   release: () => "Release batch and machine",
 };
+
+const FLOORVOX_ONLY = new Set(["fix", "verification"]);
 
 const criteriaText = (c) =>
   c ? `${c.trial_pieces} trial pieces, at most ${c.allowed_defects} with ${c.defect || "the defect"}` : "";
@@ -77,7 +79,9 @@ export class ActionCards {
   }
 
   render(a) {
-    const [bannerClass, icon, label, chip] = BANNERS[a.status] ?? BANNERS.proposed;
+    let [bannerClass, icon, label, chip] = BANNERS[a.status] ?? BANNERS.proposed;
+    // Fixes and trial results are FloorVox records (Firestore and the incident), not ERP documents.
+    if (FLOORVOX_ONLY.has(a.kind)) label = { committed: "Recorded in FloorVox", undone: "Undone" }[a.status] ?? label;
     const fields = [];
     if (a.machine) fields.push(["Machine station", a.machine, ""]);
     if (a.batch) fields.push(["Target batch", a.batch, a.item_code ?? ""]);
@@ -94,7 +98,7 @@ export class ActionCards {
         : a.kind === "hold"
           ? `<div class="col-span-2 flex flex-col pt-2"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">To quarantine</span>
              <span class="text-headline-md text-primary tabular">${esc(a.quantity)} pieces · machine to Problem</span></div>`
-          : a.kind === "work_order"
+          : a.kind === "fix"
             ? `<div class="col-span-2 flex flex-col pt-2"><span class="flex items-center gap-1 text-label-sm uppercase tracking-wider text-on-surface-variant">
                <span class="material-symbols-outlined text-[16px]">fact_check</span>Success criteria · agreed before the trial</span>
                <span class="text-body-md font-bold text-primary">${esc(criteriaText(a.details?.criteria))}</span></div>`
@@ -106,7 +110,7 @@ export class ActionCards {
                 ? `<div class="col-span-2 flex flex-col pt-2"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Back to Finished Goods</span>
                    <span class="text-headline-md text-primary tabular">${esc(a.quantity)} pieces · machine to Production</span></div>`
                 : "";
-    const REASON_LABELS = { rejection: "Defect symptom", work_order: "Fix", verification: "Fix being checked" };
+    const REASON_LABELS = { rejection: "Defect symptom", fix: "Fix", verification: "Fix being checked" };
     const reason = a.reason
       ? `<div class="col-span-2 flex flex-col"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">${REASON_LABELS[a.kind] ?? "Reason"}</span>
          <span class="text-body-md font-bold text-primary">${esc(a.reason)}</span></div>`

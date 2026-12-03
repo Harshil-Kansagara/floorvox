@@ -101,7 +101,7 @@ class Conversation {
     }
     wrap.append(header, body);
     this.container.append(wrap);
-    this.open[kind] = { text, chip };
+    this.open[kind] = { text, chip, wrap };
     return this.open[kind];
   }
 
@@ -128,6 +128,10 @@ class Conversation {
   }
 
   closeTurn() {
+    // A reply with no words ("…") is audio-only noise; keep the screen clean.
+    for (const bubble of Object.values(this.open)) {
+      if (bubble && !/[\p{L}\p{N}]/u.test(bubble.text.textContent)) bubble.wrap.remove();
+    }
     this.open = { heard: null, said: null };
   }
 

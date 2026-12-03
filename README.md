@@ -36,7 +36,7 @@ back and confirmed by a human before it is committed.
 | ✅ | **Read-back before every write** | Proposed actions are read back aloud and on screen; nothing is committed without a spoken "haan" |
 | ⚖️ | **Deterministic plant rules** | Reject-rate holds, approval limits and duplicate checks enforced in code, not prompts |
 | 📚 | **Cited diagnosis** | Likely causes ranked from SOPs and past fixes, with citations; safety steps quoted verbatim |
-| 🔧 | **End-to-end workflow** | Work order, spares check and approval-gated purchase request from a single spoken report |
+| 🔧 | **End-to-end workflow** | Fix with agreed success criteria, spares check and approval-gated purchase request from a single spoken report |
 | 🔁 | **Verify and reopen** | Success criteria agreed before each fix; a measured trial closes the incident or reopens it, and a second reopen escalates to the plant lead |
 | ↩️ | **Undo and audit trail** | Every action is logged with who confirmed it, and can be undone within a time window |
 | 🏢 | **Gemini Enterprise** | A knowledge agent that plant heads can query from the Gemini Enterprise app |
@@ -194,8 +194,8 @@ server's own measurement and how long Gemini waited before deciding the turn was
 
 ### 6. Connect ERPNext
 
-FloorVox reads stock and writes stock moves, purchase requests and machine status in ERPNext
-(tested on v16). Without ERPNext settings it runs against a built-in demo plant instead.
+FloorVox reads stock and writes stock moves, purchase requests, machine status and quality records
+in ERPNext (tested on v16). Without ERPNext settings it runs against a built-in demo plant instead.
 
 1. In ERPNext, create a user for FloorVox (e.g. `floorvox-api@example.com`, no welcome email) with
    the roles **Stock Manager, Item Manager, Purchase User, Manufacturing Manager, Manufacturing
@@ -208,11 +208,25 @@ uv run python -m scripts.erpnext_check          # read-only: access and document
 uv run python -m scripts.seed_erpnext --check   # what the demo plant seed would create
 uv run python -m scripts.seed_erpnext           # create it (safe to rerun)
 uv run python -m scripts.reset_demo_plant       # after a rehearsal: undo FloorVox's changes
+uv run python -m scripts.reset_demo_plant --purge   # same, then delete the cancelled documents
 ```
 
 The reset cancels the documents FloorVox's API user submitted (they stay visible as Cancelled),
-deletes its drafts, sets CNC-3 back to Production and clears the action log. The seed's opening
-stock and anything entered by people are never touched.
+deletes its drafts and its Non Conformance copies, sets CNC-3 back to Production and clears the
+action log and incidents. `--purge` also deletes FloorVox's cancelled documents, for clean lists
+before a demo recording; ERPNext keeps any that other records still link to, and the script says
+which. The seed's opening stock and anything entered by people are never touched.
+
+What each FloorVox action creates in ERPNext:
+
+| FloorVox action | ERPNext | Where |
+|---|---|---|
+| Rejection | Stock Entry (Material Transfer), Finished Goods → Rejected | Stock › Stock Entry |
+| Hold | Stock Entry, Finished Goods → Quarantine; Workstation → Problem | Stock Entry; Workstation |
+| Purchase request | Material Request (Purchase): Draft, submitted when approved (status Pending) | Buying › Material Request |
+| Incident (whole lifecycle) | Non Conformance under the procedure "FloorVox - Rejected Batch Handling": timeline in Details, fixes and trial results in Corrective Action, Resolved when verified | Quality › Non Conformance |
+| Fix, trial result | No document of its own; written into the incident's Non Conformance | |
+| Release | Stock Entry, Quarantine → Finished Goods; Workstation → Production | Stock Entry; Workstation |
 
 4. For Cloud Run, store the key and secret in Secret Manager (the deploy script reads them):
 
@@ -252,6 +266,9 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | `ERPNEXT_URL` | ERPNext site (empty = built-in demo plant) | `https://your-site.frappe.cloud` |
 | `ERPNEXT_API_KEY` / `ERPNEXT_API_SECRET` | FloorVox API user's keys (Secret Manager on Cloud Run) | — |
 | `ERPNEXT_COMPANY` | Company to use (empty = the site's first) | — |
+| `PLANT_REJECT_RATE_LIMIT` | Reject rate above which FloorVox proposes a hold | `0.05` |
+| `PLANT_APPROVAL_LIMIT_INR` | Purchases above this need the plant lead | `5000` |
+| `PLANT_UNDO_WINDOW_S` | Seconds a committed action can be undone | `120` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
 | `PORT` | HTTP port | `8080` |

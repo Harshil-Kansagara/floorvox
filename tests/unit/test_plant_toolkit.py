@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from app.actions.desk import ActionDesk
@@ -111,13 +112,16 @@ async def test_incident_status_lists_fixes_and_their_results() -> None:
     await say_yes(
         tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
     )
-    await say_yes(tools, consent, await tools.propose_fix("cnc-3", "reduce load", 10, 0, CTX))
-    await say_yes(tools, consent, await tools.report_trial_result("cnc-3", 10, 3, CTX))
+    await say_yes(
+        tools, consent, await tools.propose_fix("reduce load", 10, 0, CTX, machine="cnc-3")
+    )
+    proposal = await tools.report_trial_result(10, 3, CTX, machine="cnc-3")
+    await say_yes(tools, consent, proposal)
     status = await tools.incident_status("cnc-3")
     assert status["open"] and status["status"] == "reopened" and status["reopen_count"] == 1
     assert status["fixes"] == [
         {
-            "work_order": status["fixes"][0]["work_order"],
+            "fix_id": status["fixes"][0]["fix_id"],
             "fix": "reduce load",
             "criteria": "10 trial pieces, at most 0 with chatter marks",
             "result": "failed (3 of 10 defective)",
@@ -130,17 +134,29 @@ async def test_confirmed_trial_tells_the_agent_the_verifiers_decision() -> None:
     await say_yes(
         tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
     )
-    await say_yes(tools, consent, await tools.propose_fix("CNC-3", "reduce load", 10, 0, CTX))
-    failed = await say_yes(tools, consent, await tools.report_trial_result("CNC-3", 10, 3, CTX))
+    await say_yes(
+        tools, consent, await tools.propose_fix("reduce load", 10, 0, CTX, machine="CNC-3")
+    )
+    failed = await say_yes(
+        tools, consent, await tools.report_trial_result(10, 3, CTX, machine="CNC-3")
+    )
     assert failed["incident"]["status"] == "reopened"
     assert "did not meet the agreed criteria" in failed["message"]
 
-    await say_yes(tools, consent, await tools.propose_fix("CNC-3", "change insert", 10, 0, CTX))
-    escalated = await say_yes(tools, consent, await tools.report_trial_result("CNC-3", 10, 1, CTX))
+    await say_yes(
+        tools, consent, await tools.propose_fix("change insert", 10, 0, CTX, machine="CNC-3")
+    )
+    escalated = await say_yes(
+        tools, consent, await tools.report_trial_result(10, 1, CTX, machine="CNC-3")
+    )
     assert "escalated to the plant lead" in escalated["message"]
 
-    await say_yes(tools, consent, await tools.propose_fix("CNC-3", "replace bearing", 10, 0, CTX))
-    passed = await say_yes(tools, consent, await tools.report_trial_result("CNC-3", 10, 0, CTX))
+    await say_yes(
+        tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    )
+    passed = await say_yes(
+        tools, consent, await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
+    )
     assert passed["incident"]["status"] == "closed"
     assert "Offer to release" in passed["message"]
 
@@ -150,8 +166,10 @@ async def test_trial_is_not_recorded_without_a_yes() -> None:
     await say_yes(
         tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
     )
-    await say_yes(tools, consent, await tools.propose_fix("CNC-3", "reduce load", 10, 0, CTX))
-    trial = await tools.report_trial_result("CNC-3", 10, 0, CTX)
+    await say_yes(
+        tools, consent, await tools.propose_fix("reduce load", 10, 0, CTX, machine="CNC-3")
+    )
+    trial = await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
     consent.agent_spoke("s1")
     await asyncio.sleep(0.01)
     consent.heard("s1", "ruko")
@@ -168,13 +186,16 @@ async def test_release_is_refused_until_the_fix_passes() -> None:
     await say_yes(
         tools, consent, await tools.propose_hold("CNC-3", "B-217", "reject rate 15%", CTX)
     )
-    refused = await tools.propose_release("cnc-3", "b-217", CTX)
+    refused = await tools.propose_release(CTX, machine="cnc-3", batch="b-217")
     assert refused == {"ok": False, "message": refused["message"]}
     assert "only after a fix passes" in refused["message"]
 
-    await say_yes(tools, consent, await tools.propose_fix("CNC-3", "replace bearing", 10, 0, CTX))
-    await say_yes(tools, consent, await tools.report_trial_result("CNC-3", 10, 0, CTX))
-    release = await tools.propose_release("cnc-3", "b-217", CTX)
+    await say_yes(
+        tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    )
+    proposal = await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
+    await say_yes(tools, consent, proposal)
+    release = await tools.propose_release(CTX, machine="cnc-3", batch="b-217")
     assert release["read_back"].startswith("Release batch B-217 (255 pieces")
     done = await say_yes(tools, consent, release)
     assert done["status"] == "committed"
@@ -184,3 +205,39 @@ async def test_release_is_refused_until_the_fix_passes() -> None:
 async def test_incident_status_without_an_incident_desk() -> None:
     tools, _, _ = make()
     assert (await tools.incident_status("CNC-3"))["open"] is False
+
+
+async def test_machine_and_batch_come_from_the_open_incident_when_not_named() -> None:
+    tools, consent, erp = make_with_incidents()
+    unclear = await tools.propose_fix("reduce load", 10, 0, CTX)
+    assert not unclear["ok"] and "Ask which machine" in unclear["message"]
+
+    await reject_45(tools, consent)
+    hold = await tools.propose_hold("CNC-3", "B-217", "reject rate 15%", CTX)
+    await say_yes(tools, consent, hold)
+    status = await tools.incident_status()
+    assert status["open"] and status["machine"] == "CNC-3"
+    fix = await tools.propose_fix("replace bearing", 10, 0, CTX)
+    assert fix["read_back"].startswith("Fix on CNC-3")
+    await say_yes(tools, consent, fix)
+    await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    release = await tools.propose_release(CTX)  # incident closed: its machine and batch
+    assert release["read_back"].startswith("Release batch B-217 (255 pieces")
+
+
+async def test_several_open_incidents_mean_asking() -> None:
+    from app.models.incidents import Incident
+
+    tools, _, _ = make_with_incidents()
+    repo = tools._incidents._repo
+    for n, machine in enumerate(("CNC-3", "CNC-5")):
+        await repo.save(
+            Incident(
+                id=f"INC-{n}",
+                machine=machine,
+                defect="burr",
+                opened_at=datetime(2026, 12, 4, 10, n, tzinfo=UTC),
+            )
+        )
+    unclear = await tools.report_trial_result(10, 0, CTX)
+    assert unclear == {"ok": False, "message": "Open incidents on CNC-3, CNC-5. Ask which machine."}
