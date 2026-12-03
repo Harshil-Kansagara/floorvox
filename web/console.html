@@ -88,6 +88,7 @@
           <div class="flex min-w-0 flex-col gap-1">
             <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Active holds</span>
             <span id="kpi-holds" class="text-headline-xl text-primary tabular">0</span>
+            <span class="text-body-sm text-on-surface-variant"><span id="kpi-incidents" class="tabular">0</span> open incidents</span>
           </div>
           <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-primary">
             <span class="material-symbols-outlined text-[28px]">crisis_alert</span>
@@ -220,9 +221,11 @@
               <span class="material-symbols-outlined text-[20px] text-primary">assignment</span>
               <span class="text-headline-md text-primary">Incident</span>
             </div>
-            <div class="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-sm">
-              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Lifecycle</span>
-              <span class="text-body-sm text-on-surface-variant">No open incident. Reported → On hold → Investigating → Action approved → Verifying → Closed will be tracked here.</span>
+            <div id="incident" class="flex flex-col gap-space-sm">
+              <div class="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-sm">
+                <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Lifecycle</span>
+                <span class="text-body-sm text-on-surface-variant">No incident yet. A confirmed rejection opens one: Reported → On hold → Investigating → Action approved → Verifying → Closed, or Reopened if the fix fails its trial.</span>
+              </div>
             </div>
           </div>
 

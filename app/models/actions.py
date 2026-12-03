@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -12,6 +13,9 @@ class ActionKind(StrEnum):
     REJECTION = "rejection"
     HOLD = "hold"
     PURCHASE = "purchase"
+    WORK_ORDER = "work_order"
+    VERIFICATION = "verification"
+    RELEASE = "release"
 
 class ActionStatus(StrEnum):
     PROPOSED = "proposed"
@@ -43,6 +47,8 @@ class Action(BaseModel):
     erp_refs: list[ErpDocRef] = Field(default_factory=list)
     previous_machine_status: str | None = None
     session_id: str | None = None
+    incident_id: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
     proposed_at: datetime
     decided_at: datetime | None = None
     decided_by: str | None = None

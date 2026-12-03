@@ -67,7 +67,14 @@ const STATUS_CHIPS = {
   undone: ["bg-surface-container text-on-surface-variant", "Undone"],
   failed: ["bg-error-container text-on-error-container", "Failed"],
 };
-const KIND_ICONS = { rejection: "cancel_presentation", hold: "lock", purchase: "shopping_cart_checkout" };
+const KIND_ICONS = {
+  rejection: "cancel_presentation",
+  hold: "lock",
+  purchase: "shopping_cart_checkout",
+  work_order: "build",
+  verification: "fact_check",
+  release: "lock_open",
+};
 let actions = [];
 let filter = "all";
 const EMPTY_ROW = $("actions").innerHTML;
@@ -110,8 +117,8 @@ function renderActions() {
   $("actions").innerHTML = shown.length ? shown.map(row).join("") : EMPTY_ROW;
   $("actions-count").textContent = `Showing ${shown.length} of ${actions.length} events`;
   const pending = actions.filter((a) => a.status === "needs_approval");
-  const holds = actions.filter((a) => a.kind === "hold" && a.status === "committed");
-  $("kpi-holds").textContent = holds.length;
+  const committed = (kind) => actions.filter((a) => a.kind === kind && a.status === "committed").length;
+  $("kpi-holds").textContent = Math.max(0, committed("hold") - committed("release"));
   $("kpi-approvals").textContent = pending.length;
   const value = pending.reduce((sum, a) => sum + (a.value_inr ?? 0), 0);
   $("kpi-approvals-value").textContent = value ? `₹${Math.round(value).toLocaleString("en-IN")} waiting` : "";
@@ -176,8 +183,80 @@ function bindLanguageTabs() {
 showShift();
 bindLanguageTabs();
 bindActions();
+// Incident lifecycle (the newest incident, open or just closed)
+const STAGES = ["reported", "on_hold", "investigating", "action_approved", "verifying", "closed"];
+const STAGE_LABELS = {
+  reported: "Reported",
+  on_hold: "On hold",
+  investigating: "Investigating",
+  action_approved: "Action approved",
+  verifying: "Verifying",
+  reopened: "Reopened",
+  closed: "Closed",
+};
+const STAGE_ICONS = {
+  reported: "report",
+  on_hold: "lock",
+  investigating: "search",
+  action_approved: "build",
+  verifying: "fact_check",
+  reopened: "replay",
+  closed: "verified",
+};
+const clock = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+function renderIncident(incidents) {
+  const open = incidents.filter((i) => i.status !== "closed");
+  $("kpi-incidents").textContent = open.length;
+  const incident = open[0] ?? incidents[0];
+  if (!incident) return;
+  const reached = new Set(incident.timeline.map((t) => t.status));
+  const current = incident.status === "reopened" ? "investigating" : incident.status;
+  const stepper = STAGES.map((stage) => {
+    const done = reached.has(stage) && (stage !== current || stage === "closed");
+    const now = stage === current && stage !== "closed";
+    const tone = now ? "bg-secondary-container text-on-secondary" : done ? "bg-tertiary-container text-tertiary-fixed" : "bg-surface-container text-outline";
+    return `<span class="flex items-center gap-1 rounded-full px-2 py-0.5 text-label-sm uppercase ${tone}">
+      <span class="material-symbols-outlined text-[14px]">${STAGE_ICONS[stage]}</span>${STAGE_LABELS[stage]}</span>`;
+  }).join('<span class="text-outline">›</span>');
+  const flags = [
+    incident.reopen_count ? `<span class="rounded bg-error-container px-2 py-0.5 text-label-sm uppercase text-on-error-container">Reopened ×${incident.reopen_count}</span>` : "",
+    incident.escalated ? `<span class="rounded bg-error px-2 py-0.5 text-label-sm uppercase text-on-error">Escalated to plant lead</span>` : "",
+  ].join("");
+  const fixes = incident.work_orders.map((wo) => {
+    const result = wo.result
+      ? `<span class="${wo.result.passed ? "text-tertiary" : "text-error"} font-bold">${wo.result.passed ? "Passed" : "Failed"} · ${wo.result.defective}/${wo.result.trial_pieces}</span>`
+      : `<span class="text-secondary font-bold">Waiting for trial</span>`;
+    return `<li class="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low px-space-sm py-2 text-body-sm">
+      <span><span class="font-mono text-label-sm text-on-surface-variant">${esc(wo.id)}</span> ${esc(wo.fix)}</span>${result}</li>`;
+  }).join("");
+  const timeline = incident.timeline.slice().reverse().map((t) => `
+    <li class="flex gap-2 text-body-sm">
+      <span class="material-symbols-outlined mt-0.5 text-[18px] ${t.status === "reopened" ? "text-error" : t.status === "closed" ? "text-tertiary" : "text-primary"}">${STAGE_ICONS[t.status] ?? "circle"}</span>
+      <span class="flex flex-col"><span class="text-on-surface"><b>${STAGE_LABELS[t.status] ?? t.status}</b> · ${esc(t.note)}</span>
+      <span class="text-label-sm text-outline">${clock(t.at)}${t.by ? ` · ${esc(t.by)}` : ""}</span></span></li>`).join("");
+  $("incident").innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-body-md font-bold text-primary">${esc(incident.id)} · ${esc(incident.machine)} · ${esc(incident.batch ?? "")}</span>
+      <span class="text-body-sm text-on-surface-variant">${esc(incident.defect)}</span></div>
+    <div class="flex flex-wrap items-center gap-1">${stepper}</div>
+    ${flags ? `<div class="flex flex-wrap gap-2">${flags}</div>` : ""}
+    ${fixes ? `<ul class="flex flex-col gap-1">${fixes}</ul>` : ""}
+    <ol class="flex max-h-72 flex-col gap-2 overflow-y-auto">${timeline}</ol>`;
+}
+
+async function refreshIncidents() {
+  try {
+    renderIncident(await (await fetch("/api/incidents")).json());
+  } catch {
+    /* the action table already shows connection problems */
+  }
+}
+
 refreshActions();
 setInterval(refreshActions, 3000);
+refreshIncidents();
+setInterval(refreshIncidents, 3000);
 refreshLatency();
 refreshErp();
 setInterval(refreshLatency, 5000);

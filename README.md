@@ -37,7 +37,7 @@ back and confirmed by a human before it is committed.
 | ⚖️ | **Deterministic plant rules** | Reject-rate holds, approval limits and duplicate checks enforced in code, not prompts |
 | 📚 | **Cited diagnosis** | Likely causes ranked from SOPs and past fixes, with citations; safety steps quoted verbatim |
 | 🔧 | **End-to-end workflow** | Work order, spares check and approval-gated purchase request from a single spoken report |
-| 🔁 | **Verify and reopen** | Checks whether the fix worked and reopens and escalates if it did not |
+| 🔁 | **Verify and reopen** | Success criteria agreed before each fix; a measured trial closes the incident or reopens it, and a second reopen escalates to the plant lead |
 | ↩️ | **Undo and audit trail** | Every action is logged with who confirmed it, and can be undone within a time window |
 | 🏢 | **Gemini Enterprise** | A knowledge agent that plant heads can query from the Gemini Enterprise app |
 
@@ -207,7 +207,12 @@ FloorVox reads stock and writes stock moves, purchase requests and machine statu
 uv run python -m scripts.erpnext_check          # read-only: access and document fields
 uv run python -m scripts.seed_erpnext --check   # what the demo plant seed would create
 uv run python -m scripts.seed_erpnext           # create it (safe to rerun)
+uv run python -m scripts.reset_demo_plant       # after a rehearsal: undo FloorVox's changes
 ```
+
+The reset cancels the documents FloorVox's API user submitted (they stay visible as Cancelled),
+deletes its drafts, sets CNC-3 back to Production and clears the action log. The seed's opening
+stock and anything entered by people are never touched.
 
 4. For Cloud Run, store the key and secret in Secret Manager (the deploy script reads them):
 
@@ -272,10 +277,10 @@ floorvox/
 │   ├── agents/           # ADK agents and their prompts (Markdown)
 │   ├── voice/            # Live session bridge, turn-taking config, latency measurement
 │   ├── tools/            # Functions the agents may call (thin wrappers over services)
-│   ├── policy/           # Rules engine, two-phase-commit ledger, incident lifecycle
+│   ├── actions/          # ActionDesk: propose, confirm, undo; the action log (Firestore)
+│   ├── incidents/        # Incident lifecycle and the outcome verifier (Firestore)
+│   ├── policy/           # Plant rules and the spoken-consent check
 │   ├── erp/              # ERP gateway: ERPNext adapter, in-memory demo plant
-│   ├── plant/            # FloorVox's own records (incidents, work orders) in Firestore
-│   ├── sim/              # Machine trend simulator and outcome verifier
 │   └── models/           # Pydantic schemas
 ├── web/                  # Progressive web app: voice screen (index) and action log (console)
 ├── seed/                 # Demo plant data, synthetic SOPs and past fixes

@@ -9,11 +9,20 @@ from datetime import UTC, date, datetime, timedelta
 from app.actions.events import ActionEvents
 from app.actions.ledger import ActionLedger
 from app.erp.gateway import ErpError, ErpGateway
+from app.incidents.desk import IncidentDesk
 from app.models.actions import Action, ActionKind, ActionStatus, ProposalResult
 from app.models.erp import DocStatus, MachineStatus
+from app.models.incidents import IncidentStatus, SuccessCriteria
 from app.policy.engine import PolicyEngine
 
 logger = logging.getLogger("floorvox.actions")
+
+
+MACHINE_STATUS_ON_COMMIT = {
+    ActionKind.HOLD: MachineStatus.PROBLEM,
+    ActionKind.RELEASE: MachineStatus.PRODUCTION,
+}
+
 
 class ActionError(Exception):
     """A decision that cannot be applied (unknown action, wrong state, undo window over)."""
@@ -26,13 +35,15 @@ class ActionDesk:
         policy: PolicyEngine,
         events: ActionEvents,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        incidents: IncidentDesk | None = None,
     ) -> None:
         self._erp = erp
         self._ledger = ledger
         self._policy = policy
         self._events = events
         self._now = clock
-    
+        self._incidents = incidents
+
     # Proposals
     
     async def propose_rejection(
@@ -162,7 +173,125 @@ class ActionDesk:
         )
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
-    
+
+    async def propose_work_order(
+        self,
+        session_id: str | None,
+        machine: str,
+        fix: str,
+        trial_pieces: int,
+        allowed_defects: int,
+        defect: str,
+    ) -> ProposalResult:
+        incident = await self._open_incident(machine)
+        if incident is None:
+            return ProposalResult(ok=False, message=f"There is no open incident on {machine}.")
+        if trial_pieces <= 0 or allowed_defects < 0 or allowed_defects >= trial_pieces:
+            return ProposalResult(
+                ok=False, message="Trial pieces must be above zero and allowed defects fewer."
+            )
+        criteria = SuccessCriteria(
+            trial_pieces=trial_pieces,
+            allowed_defects=allowed_defects,
+            defect=defect or incident.defect,
+        )
+        work_order_id = f"WO-{len(incident.work_orders) + 1:02d}-{incident.id[-4:]}"
+        await self._incidents.mark_investigating(incident, f"Fix proposed: {fix}")
+        action = self._new(
+            ActionKind.WORK_ORDER,
+            session_id,
+            title=f"Fix on {machine}: {fix}",
+            read_back=f"Fix on {machine}: {fix}. Success: {criteria.describe()}.",
+            machine=machine,
+            batch=incident.batch,
+            reason=fix,
+            incident_id=incident.id,
+            details={"criteria": criteria.model_dump(), "work_order_id": work_order_id},
+        )
+        await self._store(action)
+        return ProposalResult(ok=True, message=action.read_back, action=action)
+
+    async def propose_verification(
+        self, session_id: str | None, machine: str, trial_pieces: int, defective: int
+    ) -> ProposalResult:
+        incident = await self._open_incident(machine)
+        work_order = incident.current_work_order if incident else None
+        if work_order is None or work_order.result is not None:
+            return ProposalResult(
+                ok=False, message=f"No fix on {machine} is waiting for a trial result."
+            )
+        if trial_pieces <= 0 or not 0 <= defective <= trial_pieces:
+            return ProposalResult(
+                ok=False, message="Defective pieces must be between 0 and the trial pieces."
+            )
+        defect = work_order.criteria.defect or "defects"
+        action = self._new(
+            ActionKind.VERIFICATION,
+            session_id,
+            title=f"Trial on {machine}: {defective} of {trial_pieces} with {defect}",
+            read_back=f"Trial on {machine} after {work_order.fix}: "
+            f"{defective} of {trial_pieces} pieces with {defect}.",
+            machine=machine,
+            batch=incident.batch,
+            quantity=trial_pieces,
+            reason=work_order.fix,
+            incident_id=incident.id,
+            details={
+                "trial_pieces": trial_pieces,
+                "defective": defective,
+                "criteria": work_order.criteria.model_dump(),
+                "work_order_id": work_order.id,
+            },
+        )
+        await self._store(action)
+        return ProposalResult(ok=True, message=action.read_back, action=action)
+
+    async def propose_release(
+        self, session_id: str | None, machine: str, batch: str
+    ) -> ProposalResult:
+        incidents = await self._incidents.recent(50) if self._incidents else []
+        incident = next((i for i in incidents if i.machine == machine), None)
+        if incident is None or incident.status != IncidentStatus.CLOSED:
+            return ProposalResult(
+                ok=False,
+                message=f"{machine} can be released only after a fix passes verification.",
+            )
+        try:
+            item_code = await self._erp.batch_item(batch)
+            pieces = await self._erp.batch_qty(batch, "quarantine")
+        except ErpError as exc:
+            return ProposalResult(ok=False, message=str(exc))
+        refs = []
+        if pieces:
+            remark = f"FloorVox: release after {incident.id}"
+            try:
+                refs.append(
+                    await self._erp.draft_batch_transfer(
+                        item_code, batch, pieces, "quarantine", "finished", remark
+                    )
+                )
+            except ErpError as exc:
+                return ProposalResult(ok=False, message=str(exc))
+        action = self._new(
+            ActionKind.RELEASE,
+            session_id,
+            title=f"Release: batch {batch} and {machine}",
+            read_back=f"Release batch {batch} ({pieces:g} pieces back to Finished Goods) "
+            f"and restart {machine}.",
+            machine=machine,
+            batch=batch,
+            item_code=item_code,
+            quantity=pieces,
+            reason=f"Fix verified in {incident.id}",
+            incident_id=incident.id,
+            erp_refs=refs,
+        )
+        await self._store(action)
+        return ProposalResult(ok=True, message=action.read_back, action=action)
+
+    async def _open_incident(self, machine: str):
+        return await self._incidents.open_for_machine(machine) if self._incidents else None
+
     # Decisions
     
     async def confirm(self, action_id: str, decided_by: str, consent: str) -> Action:
@@ -203,7 +332,7 @@ class ActionDesk:
             for ref in reversed(action.erp_refs):
                 if ref.docstatus == DocStatus.SUBMITTED:
                     await self._erp.cancel(ref)
-            if action.kind == ActionKind.HOLD and action.previous_machine_status:
+            if action.kind in MACHINE_STATUS_ON_COMMIT and action.previous_machine_status:
                 await self._erp.set_machine_status(
                     action.machine, MachineStatus(action.previous_machine_status)
                 )
@@ -235,8 +364,9 @@ class ActionDesk:
     async def _commit(self, action: Action) -> Action:
         try:
             action.erp_refs = [await self._erp.submit(ref) for ref in action.erp_refs]
-            if action.kind == ActionKind.HOLD and action.machine:
-                previous = await self._erp.set_machine_status(action.machine, MachineStatus.PROBLEM)
+            target = MACHINE_STATUS_ON_COMMIT.get(action.kind)
+            if target and action.machine:
+                previous = await self._erp.set_machine_status(action.machine, target)
                 action.previous_machine_status = previous.value
         except ErpError as exc:
             await self._discard_drafts(action)
@@ -274,6 +404,10 @@ class ActionDesk:
         )
 
     async def _store(self, action: Action) -> None:
+        if self._incidents and action.status in (ActionStatus.COMMITTED, ActionStatus.UNDONE):
+            incident = await self._incidents.on_action(action)
+            if incident and not action.incident_id:
+                action.incident_id = incident.id
         await self._ledger.save(action)
         self._events.publish(action)
         logger.info(

@@ -1,6 +1,7 @@
 """The reset script against a fake ERPNext: cancels FloorVox's own documents, newest first."""
 
 import json
+from datetime import UTC, datetime
 
 import httpx
 
@@ -65,3 +66,26 @@ async def test_check_mode_changes_nothing() -> None:
     await reset.run()
     assert site.cancelled == [] and site.deleted == [] and site.status == "Problem"
     assert len(reset.lines) == 4
+
+
+async def test_records_reset_clears_log_and_incidents_unless_checking() -> None:
+    from app.actions.ledger import InMemoryActionLedger
+    from app.incidents.repository import InMemoryIncidentRepository
+    from app.models.actions import Action, ActionKind
+    from app.models.incidents import Incident
+    from scripts.reset_demo_plant import FloorVoxRecordsReset
+
+    now = datetime(2026, 12, 3, 10, 42, tzinfo=UTC)
+    ledger, incidents = InMemoryActionLedger(), InMemoryIncidentRepository()
+    await ledger.save(
+        Action(id="ACT-1", kind=ActionKind.HOLD, title="t", read_back="r", proposed_at=now)
+    )
+    await incidents.save(Incident(id="INC-1", machine="CNC-3", defect="chatter", opened_at=now))
+
+    lines = await FloorVoxRecordsReset(ledger, incidents, dry_run=True).run()
+    assert lines == ["would clear the action log (1 actions)", "would clear incidents (1)"]
+    assert await incidents.get("INC-1") is not None
+
+    lines = await FloorVoxRecordsReset(ledger, incidents).run()
+    assert lines == ["cleared the action log (1 actions)", "cleared incidents (1)"]
+    assert await ledger.recent() == [] and await incidents.recent() == []

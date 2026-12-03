@@ -5,15 +5,9 @@ from google.adk.tools import ToolContext
 from app.actions.desk import ActionDesk, ActionError
 from app.erp.demo_plant import ITEMS
 from app.erp.gateway import ErpError, ErpGateway
-from app.models.actions import Action
-from app.policy.consent import ConsentTracker
-
-from google.adk.tools import ToolContext
-
-from app.actions.desk import ActionDesk, ActionError
-from app.erp.demo_plant import ITEMS
-from app.erp.gateway import ErpError, ErpGateway
-from app.models.actions import Action
+from app.incidents.desk import IncidentDesk
+from app.models.actions import Action, ActionKind
+from app.models.incidents import IncidentStatus
 from app.policy.consent import ConsentTracker
 
 
@@ -35,11 +29,18 @@ def _brief(action: Action) -> dict:
 class PlantToolkit:
     """Bound methods registered as ADK function tools on the floor agent."""
 
-    def __init__(self, desk: ActionDesk, erp: ErpGateway, consent: ConsentTracker) -> None:
+    def __init__(
+        self,
+        desk: ActionDesk,
+        erp: ErpGateway,
+        consent: ConsentTracker,
+        incidents: IncidentDesk | None = None,
+    ) -> None:
         self._desk = desk
         self._erp = erp
         self._consent = consent
-    
+        self._incidents = incidents
+
     def tools(self) -> list:
         return [
             self.plant_overview,
@@ -47,6 +48,10 @@ class PlantToolkit:
             self.report_rejection,
             self.propose_hold,
             self.request_spare_part,
+            self.incident_status,
+            self.propose_fix,
+            self.report_trial_result,
+            self.propose_release,
             self.confirm_action,
             self.cancel_action,
             self.undo_action,
@@ -90,8 +95,9 @@ class PlantToolkit:
         if code is None:
             return {"found": False, "message": f"No item matching '{item}' in the ERP."}
         try:
-            info = await self._erp.item_info(code)
-            levels = await self._erp.stock_levels(code)
+            info, levels = await asyncio.gather(
+                self._erp.item_info(code), self._erp.stock_levels(code)
+            )
         except ErpError as exc:
             return {"found": False, "message": str(exc)}
         return {
@@ -120,7 +126,7 @@ class PlantToolkit:
             _session_id(tool_context), machine.upper(), batch.upper(), quantity, defect
         )
         return self._proposal(result.ok, result.message, result.action)
-    
+
     async def propose_hold(
         self, machine: str, batch: str, reason: str, tool_context: ToolContext
     ) -> dict:
@@ -153,7 +159,93 @@ class PlantToolkit:
             _session_id(tool_context), code, quantity, reason
         )
         return self._proposal(result.ok, result.message, result.action)
-    
+
+    async def incident_status(self, machine: str) -> dict:
+        """The open incident on a machine: its status, the fixes tried and their results, and
+        what is waiting. Use it before proposing a fix or recording a trial result.
+
+        Args:
+            machine: Machine ID, e.g. "CNC-3".
+        """
+        incident = (
+            await self._incidents.open_for_machine(machine.upper()) if self._incidents else None
+        )
+        if incident is None:
+            return {"open": False, "message": f"No open incident on {machine.upper()}."}
+        return {
+            "open": True,
+            "incident_id": incident.id,
+            "status": incident.status.value,
+            "batch": incident.batch,
+            "defect": incident.defect,
+            "reopen_count": incident.reopen_count,
+            "escalated": incident.escalated,
+            "fixes": [
+                {
+                    "work_order": wo.id,
+                    "fix": wo.fix,
+                    "criteria": wo.criteria.describe(),
+                    "result": None
+                    if wo.result is None
+                    else ("passed" if wo.result.passed else "failed")
+                    + f" ({wo.result.defective} of {wo.result.trial_pieces} defective)",
+                }
+                for wo in incident.work_orders
+            ],
+        }
+
+    async def propose_fix(
+        self,
+        machine: str,
+        fix: str,
+        trial_pieces: int,
+        allowed_defects: int,
+        tool_context: ToolContext,
+    ) -> dict:
+        """Proposes a fix (work order) for the machine's open incident, with its success
+        criteria agreed now: how many trial pieces to run and how many may still be defective.
+        Draft only. Read back the fix and the criteria, then ask for confirmation.
+
+        Args:
+            machine: Machine ID, e.g. "CNC-3".
+            fix: What will be done, in the supervisor's words, e.g. "reduce cutting load".
+            trial_pieces: Pieces to run after the fix to check it, usually 10.
+            allowed_defects: Defective pieces still acceptable in the trial, usually 0.
+        """
+        result = await self._desk.propose_work_order(
+            _session_id(tool_context), machine.upper(), fix, trial_pieces, allowed_defects, ""
+        )
+        return self._proposal(result.ok, result.message, result.action)
+
+    async def report_trial_result(
+        self, machine: str, trial_pieces: int, defective_pieces: int, tool_context: ToolContext
+    ) -> dict:
+        """Proposes recording the trial run after a fix. Draft only; once confirmed, FloorVox's
+        verifier checks it against the agreed criteria and closes or reopens the incident.
+
+        Args:
+            machine: Machine ID, e.g. "CNC-3".
+            trial_pieces: How many pieces were run, e.g. 10.
+            defective_pieces: How many of them still had the defect, e.g. 3.
+        """
+        result = await self._desk.propose_verification(
+            _session_id(tool_context), machine.upper(), trial_pieces, defective_pieces
+        )
+        return self._proposal(result.ok, result.message, result.action)
+
+    async def propose_release(self, machine: str, batch: str, tool_context: ToolContext) -> dict:
+        """Proposes releasing a held batch back to Finished Goods and restarting the machine.
+        Allowed only after a fix passed verification. Draft only.
+
+        Args:
+            machine: Machine ID, e.g. "CNC-3".
+            batch: Batch number, e.g. "B-217".
+        """
+        result = await self._desk.propose_release(
+            _session_id(tool_context), machine.upper(), batch.upper()
+        )
+        return self._proposal(result.ok, result.message, result.action)
+
     async def confirm_action(self, action_id: str, tool_context: ToolContext) -> dict:
         """Commits a proposed action. Call only right after the supervisor clearly said yes
         (haan / ha / ji / sahi / બરાબર) to its read-back. FloorVox checks their words itself.
@@ -179,7 +271,7 @@ class PlantToolkit:
             action = await self._desk.confirm(action_id, "supervisor (voice)", heard)
         except ActionError as exc:
             return {"ok": False, "message": str(exc)}
-        return self._decision(action)
+        return await self._with_incident(self._decision(action), action)
 
     async def cancel_action(self, action_id: str, tool_context: ToolContext) -> dict:
         """Cancels a proposed action when the supervisor says no (nahi / ના). The draft is deleted.
@@ -216,10 +308,32 @@ class PlantToolkit:
             return {"ok": False, "message": message}
         return {"ok": True, "message": message, **_brief(action)}
 
+    async def _with_incident(self, reply: dict, action: Action) -> dict:
+        """After a trial result, tells the agent what the verifier decided."""
+        if not (self._incidents and action.incident_id):
+            return reply
+        incident = await self._incidents.get(action.incident_id)
+        if incident is None:
+            return reply
+        reply["incident"] = {"id": incident.id, "status": incident.status.value}
+        if action.kind == ActionKind.VERIFICATION:
+            if incident.status == IncidentStatus.CLOSED:
+                reply["message"] = (
+                    "Recorded. The fix met the agreed criteria; the incident is closed. "
+                    "Offer to release the held batch and restart the machine."
+                )
+            else:
+                reply["message"] = (
+                    "Recorded. The fix did not meet the agreed criteria; the incident is reopened"
+                    + (" and escalated to the plant lead." if incident.escalated else ".")
+                    + " Ask what to try next."
+                )
+        return reply
+
     @staticmethod
     def _decision(action: Action) -> dict:
         messages = {
-            "committed": "Done in the ERP.",
+            "committed": "Done.",
             "needs_approval": "Sent to the plant lead for approval.",
             "discarded": "Cancelled; nothing was changed.",
             "undone": "Undone in the ERP.",

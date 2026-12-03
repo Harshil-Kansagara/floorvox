@@ -3,7 +3,8 @@
 Undoes everything FloorVox did in ERPNext, the way a plant would: submitted documents are
 cancelled (they stay visible as Cancelled, the audit trail is kept) and drafts are deleted. Only
 documents created by FloorVox's own API user are touched, never the seed's opening stock or
-anything a person entered. Then CNC-3 goes back to Production and the action log is cleared.
+anything a person entered. Then CNC-3 goes back to Production, and the action log and the
+incidents are cleared.
 
     uv run python -m scripts.reset_demo_plant --check      # list what would be reset
     uv run python -m scripts.reset_demo_plant              # reset ERPNext and the action log
@@ -17,10 +18,13 @@ import asyncio
 import sys
 
 from app.actions.factory import ActionLedgerFactory
+from app.actions.ledger import ActionLedger
 from app.core.config import get_settings
 from app.erp.demo_plant import ITEMS, MACHINE
 from app.erp.erpnext import ErpNextGateway, FrappeClient
 from app.erp.gateway import ErpError
+from app.incidents.factory import IncidentRepositoryFactory
+from app.incidents.repository import IncidentRepository
 from app.models.erp import DocStatus, ErpDocRef, MachineStatus
 
 # Document types FloorVox creates, with filters that exclude the seed's opening stock.
@@ -68,6 +72,28 @@ class DemoPlantReset:
             await self._erp.discard(ref)
 
 
+class FloorVoxRecordsReset:
+    """Clears FloorVox's own records in Firestore: the action log and the incidents."""
+
+    def __init__(
+        self, ledger: ActionLedger, incidents: IncidentRepository, dry_run: bool = False
+    ) -> None:
+        self._ledger = ledger
+        self._incidents = incidents
+        self._dry_run = dry_run
+
+    async def run(self) -> list[str]:
+        if self._dry_run:
+            return [
+                f"would clear the action log ({len(await self._ledger.recent(500))} actions)",
+                f"would clear incidents ({len(await self._incidents.recent(500))})",
+            ]
+        return [
+            f"cleared the action log ({await self._ledger.clear()} actions)",
+            f"cleared incidents ({await self._incidents.clear()})",
+        ]
+
+
 async def main_async(dry_run: bool, keep_log: bool) -> None:
     settings = get_settings()
     gateway = ErpNextGateway.from_settings(settings)
@@ -83,11 +109,12 @@ async def main_async(dry_run: bool, keep_log: bool) -> None:
             "\n".join(f"  {line}" for line in reset.lines) or "  ERPNext already at the start state"
         )
     if not keep_log:
-        ledger = ActionLedgerFactory(settings).build()
-        if dry_run:
-            print(f"  would clear the action log ({len(await ledger.recent(500))} actions)")
-        else:
-            print(f"  cleared the action log ({await ledger.clear()} actions)")
+        records = FloorVoxRecordsReset(
+            ActionLedgerFactory(settings).build(),
+            IncidentRepositoryFactory(settings).build(),
+            dry_run,
+        )
+        print("\n".join(f"  {line}" for line in await records.run()))
     print("\nStock now:")
     for item in ITEMS:
         levels = await gateway.stock_levels(item.code)
@@ -102,7 +129,9 @@ async def main_async(dry_run: bool, keep_log: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Reset the FloorVox demo plant")
     parser.add_argument("--check", action="store_true", help="report only, change nothing")
-    parser.add_argument("--keep-log", action="store_true", help="keep the Firestore action log")
+    parser.add_argument(
+        "--keep-log", action="store_true", help="keep the Firestore action log and incidents"
+    )
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")

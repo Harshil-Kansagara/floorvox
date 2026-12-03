@@ -8,7 +8,13 @@ const VERBS = {
   rejection: (a) => `Record ${a.quantity} rejected`,
   hold: () => "Hold batch and machine",
   purchase: () => "Raise purchase request",
+  work_order: () => "Agree this fix",
+  verification: () => "Record trial result",
+  release: () => "Release batch and machine",
 };
+
+const criteriaText = (c) =>
+  c ? `${c.trial_pieces} trial pieces, at most ${c.allowed_defects} with ${c.defect || "the defect"}` : "";
 
 const BANNERS = {
   proposed: ["bg-secondary-container text-on-secondary", "warning", "Pending supervisor confirmation", "Action required"],
@@ -88,9 +94,21 @@ export class ActionCards {
         : a.kind === "hold"
           ? `<div class="col-span-2 flex flex-col pt-2"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">To quarantine</span>
              <span class="text-headline-md text-primary tabular">${esc(a.quantity)} pieces · machine to Problem</span></div>`
-          : "";
+          : a.kind === "work_order"
+            ? `<div class="col-span-2 flex flex-col pt-2"><span class="flex items-center gap-1 text-label-sm uppercase tracking-wider text-on-surface-variant">
+               <span class="material-symbols-outlined text-[16px]">fact_check</span>Success criteria · agreed before the trial</span>
+               <span class="text-body-md font-bold text-primary">${esc(criteriaText(a.details?.criteria))}</span></div>`
+            : a.kind === "verification"
+              ? `<div class="col-span-2 flex flex-col pt-2"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Trial result</span>
+                 <span class="text-headline-xl-mobile tabular ${a.details?.defective ? "text-error" : "text-tertiary"}">${esc(a.details?.defective)} of ${esc(a.details?.trial_pieces)} defective</span>
+                 <span class="text-label-sm text-outline">Needed: ${esc(criteriaText(a.details?.criteria))}</span></div>`
+              : a.kind === "release"
+                ? `<div class="col-span-2 flex flex-col pt-2"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Back to Finished Goods</span>
+                   <span class="text-headline-md text-primary tabular">${esc(a.quantity)} pieces · machine to Production</span></div>`
+                : "";
+    const REASON_LABELS = { rejection: "Defect symptom", work_order: "Fix", verification: "Fix being checked" };
     const reason = a.reason
-      ? `<div class="col-span-2 flex flex-col"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">${a.kind === "rejection" ? "Defect symptom" : "Reason"}</span>
+      ? `<div class="col-span-2 flex flex-col"><span class="text-label-sm uppercase tracking-wider text-on-surface-variant">${REASON_LABELS[a.kind] ?? "Reason"}</span>
          <span class="text-body-md font-bold text-primary">${esc(a.reason)}</span></div>`
       : "";
     const rules = (a.policy_notes ?? [])

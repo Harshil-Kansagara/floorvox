@@ -12,11 +12,15 @@ from app.actions.ledger import ActionLedger
 from app.agents.floor_agent import FloorAgentFactory
 from app.api.actions import ActionsController
 from app.api.health import HealthController
+from app.api.incidents import IncidentsController
 from app.api.voice import MetricsController, VoiceController
 from app.core.config import Settings
 from app.core.logging import LoggingConfigurator
 from app.erp.factory import ErpGatewayFactory
 from app.erp.gateway import ErpGateway
+from app.incidents.desk import IncidentDesk
+from app.incidents.factory import IncidentRepositoryFactory
+from app.incidents.repository import IncidentRepository
 from app.policy.consent import ConsentTracker
 from app.policy.engine import PolicyEngine
 from app.tools.plant_toolkit import PlantToolkit
@@ -38,15 +42,23 @@ class FloorVoxApplication:
         live_runner: LiveAgentRunner | None = None,
         erp: ErpGateway | None = None,
         ledger: ActionLedger | None = None,
+        incident_repository: IncidentRepository | None = None,
     ) -> None:
         self._settings = settings
         LoggingConfigurator(settings).configure()
         self.erp = erp or ErpGatewayFactory(settings).build()
         events, consent = ActionEvents(), ConsentTracker()
-        self.desk = ActionDesk(
-            self.erp, ledger or ActionLedgerFactory(settings).build(), PolicyEngine(), events
+        self.incidents = IncidentDesk(
+            incident_repository or IncidentRepositoryFactory(settings).build()
         )
-        toolkit = PlantToolkit(self.desk, self.erp, consent)
+        self.desk = ActionDesk(
+            self.erp, 
+            ledger or ActionLedgerFactory(settings).build(), 
+            PolicyEngine(), 
+            events,
+            incidents=self.incidents,
+        )
+        toolkit = PlantToolkit(self.desk, self.erp, consent, self.incidents)
         recorder = LatencyRecorder()
         runner = live_runner or AdkLiveRunner(
             FloorAgentFactory(settings, toolkit.tools()).build(), LiveRunConfigFactory(settings)
@@ -56,6 +68,7 @@ class FloorVoxApplication:
             VoiceController(runner, recorder, consent, events),
             MetricsController(recorder),
             ActionsController(self.desk),
+            IncidentsController(self.incidents),
         ]
 
     @asynccontextmanager

@@ -22,7 +22,7 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 |---|---|---|
 | Understands speech, fills fields, asks for missing data | Validates IDs, computes rates, applies rules | Confirms every write after read-back |
 | Explains rules and diagnosis with citations | Owns the lifecycle state machine and ledger | Approves purchases and corrective actions |
-| Decides close / reopen / escalate from measured results | Decides whether verification criteria are met | Can correct, reject or undo |
+| Reports the verifier's close / reopen / escalate result | Decides whether verification criteria are met | Agrees the fix and its criteria before the trial; can undo |
 
 ## Code organisation (object-oriented layers)
 
@@ -32,14 +32,11 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 | Controllers | `app/api` | `HealthController`, `VoiceController`, … | HTTP / WebSocket only; no business logic |
 | Agents | `app/agents` | `FloorAgentFactory`, `PromptLibrary` (later `KnowledgeAgent`, `Reporter`) | Build and configure ADK agents |
 | Voice | `app/voice` | `VoiceSession`, `AdkLiveRunner`, `LiveRunConfigFactory`, `TurnTimer`, `LatencyRecorder` | Bridge browser and agent, turn-taking, latency |
-| Tools | `app/tools` | `PlantToolkit` | Exposes service methods as agent-callable functions |
-| Domain services | `app/policy` | `PolicyEngine`, `ActionLedger`, `IncidentLifecycle` | Rules, two-phase commit, state machine |
 | Actions | `app/actions` | `ActionDesk`, `ActionLedger` → `FirestoreActionLedger`, `InMemoryActionLedger`; `ActionEvents` | Propose, confirm, discard, undo, approve; the action log |
+| Incidents | `app/incidents` | `IncidentDesk`, `OutcomeVerifier`, `IncidentRepository` → `FirestoreIncidentRepository`, `InMemoryIncidentRepository` | Incident lifecycle driven by confirmed actions; code, not the model, decides close or reopen |
 | Policy | `app/policy` | `PolicyEngine`, `PlantRules`, `ConsentTracker` | Deterministic plant rules and the check for a spoken yes |
 | Tools | `app/tools` | `PlantToolkit` | ADK function tools the floor agent calls; thin wrappers over `ActionDesk` |
 | ERP | `app/erp` | `ErpGateway` (abstract) → `ErpNextGateway`, `InMemoryErpGateway`; `ErpGatewayFactory` | Stock, purchasing and machine status in the plant's ERP |
-| Repositories | `app/plant` | `PlantRepository` (abstract) → `FirestorePlantRepository`, `InMemoryPlantRepository` | Data access behind an interface, swappable in tests |
-| Simulation | `app/sim` | `MachineSimulator`, `OutcomeVerifier` | Deterministic trends and verification |
 | Models | `app/models` | Pydantic models | Shared, validated data shapes |
 
 Rules: dependencies are passed into constructors (no globals); controllers call services, never
