@@ -1,3 +1,5 @@
+import { DebugReport } from "./debug-report.js";
+
 // Action-log console. Live today: voice reply-time metrics. Actions, incidents and the shift
 // summary are filled in as those features land.
 const $ = (id) => document.getElementById(id);
@@ -328,3 +330,5 @@ refreshErp();
 setInterval(refreshLatency, 5000);
 setInterval(refreshErp, 30_000);
 setInterval(showShift, 60_000);
+
+new DebugReport($("debug-download")).init();

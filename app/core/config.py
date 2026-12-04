@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     plant_undo_window_s: int = Field(120, ge=0)  # how long a committed action can be undone
 
     @property
+    def debug_report(self) -> bool:
+        """The downloadable debug report exists only on a developer's machine."""
+        return self.app_env == "local"
+
+    @property
     def plant_rules(self) -> PlantRules:
         return PlantRules(
             reject_rate_hold_threshold=self.plant_reject_rate_limit,

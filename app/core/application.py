@@ -11,6 +11,7 @@ from app.actions.factory import ActionLedgerFactory
 from app.actions.ledger import ActionLedger
 from app.agents.floor_agent import FloorAgentFactory
 from app.api.actions import ActionsController
+from app.api.debug import DebugController
 from app.api.health import HealthController
 from app.api.incidents import IncidentsController
 from app.api.knowledge import KnowledgeController
@@ -107,6 +108,18 @@ class FloorVoxApplication:
             PlantRulesController(settings.plant_rules),
             KnowledgeController(self.knowledge_log, self.knowledge),
         ]
+        if settings.debug_report:  # local testing only: never registered on Cloud Run
+            self._controllers.append(
+                DebugController(
+                    settings,
+                    self.desk,
+                    self.incidents,
+                    self.knowledge_log,
+                    self.knowledge,
+                    recorder,
+                    self.erp,
+                )
+            )
 
     @staticmethod
     def _cause_ranker(settings: Settings) -> CauseRanker:

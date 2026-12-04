@@ -146,6 +146,12 @@ How the agent is kept from acting on its own: [ADR 0007](docs/adr/0007-policy-en
 Browsers allow the microphone on `localhost` and on HTTPS only, so to try it on a phone use the
 Cloud Run URL.
 
+**Debug report (local only).** With `APP_ENV=local`, the voice screen and the console show a
+**Debug report** button. It downloads one JSON file with the conversation, every action with its
+step trace, incidents, knowledge answers, reply latency and the last server log lines: everything
+needed to understand a test run. The button and its endpoint (`/api/debug/report`) do not exist on
+Cloud Run.
+
 ### 3. Deploy to Cloud Run
 
 ```bash

@@ -1,5 +1,6 @@
 // FloorVox voice screen: wires the mic, the WebSocket, the speaker and the conversation stream.
 import { ActionCards } from "./action-card.js";
+import { DebugReport } from "./debug-report.js";
 import { MicCapture } from "./mic-capture.js";
 import { PcmPlayer } from "./pcm-player.js";
 import { VoiceClient } from "./voice-client.js";
@@ -66,6 +67,18 @@ class Conversation {
     this.container = container;
     this.empty = empty;
     this.open = { heard: null, said: null };
+    this.turns = []; // for the local debug report
+  }
+
+  history() {
+    return this.turns
+      .filter((t) => t.wrap.isConnected)
+      .map((t) => ({
+        at: t.at,
+        who: t.who,
+        text: t.text.textContent,
+        reply_s: t.chip.classList.contains("hidden") ? undefined : t.chip.textContent,
+      }));
   }
 
   bubble(kind) {
@@ -292,4 +305,5 @@ class FloorVoxApp {
   }
 }
 
-new FloorVoxApp();
+const app = new FloorVoxApp();
+new DebugReport(document.getElementById("debug-download"), app.conversation).init();
