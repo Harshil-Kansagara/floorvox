@@ -1,0 +1,210 @@
+{
+  "backend": "agent-search",
+  "questions": 20,
+  "hit_at_3": 0.95,
+  "hit_at_1": 0.75,
+  "search_ms_p50": 327,
+  "search_ms_p95": 871,
+  "rows": [
+    {
+      "q": "what causes chatter marks on a turned part",
+      "expect": "SOP-QA-07",
+      "found": [
+        "SOP-QA-07 §1",
+        "SOP-QA-07 §3",
+        "SOP-QA-07 §7"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "chatter keeps coming back after every fix, what should we check",
+      "expect": "SOP-QA-07 §7",
+      "found": [
+        "SOP-QA-07 §8",
+        "SOP-QA-07 §3",
+        "SOP-QA-07 §7"
+      ],
+      "rank": 3
+    },
+    {
+      "q": "how do I check if the insert is worn",
+      "expect": "SOP-QA-07 §3",
+      "found": [
+        "SOP-TL-05 §2",
+        "SOP-QA-07 §3",
+        "SOP-TL-05 §1"
+      ],
+      "rank": 2
+    },
+    {
+      "q": "how long should the tool overhang be",
+      "expect": "SOP-TL-05 §3",
+      "found": [
+        "SOP-TL-05 §3",
+        "SOP-TL-05 §4",
+        "SOP-QA-07 §4"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "should I reduce spindle speed or increase feed for chatter",
+      "expect": "SOP-QA-07 §5",
+      "found": [
+        "SOP-QA-07 §5",
+        "SOP-QA-07 §7",
+        "SOP-QA-07 §2"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "long thin part is vibrating in the chuck",
+      "expect": "SOP-QA-07 §6",
+      "found": [
+        "SOP-QA-07 §6",
+        "SOP-QA-07 §4",
+        "SOP-TL-05 §3"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "steps to replace the spindle bearing on CNC-3",
+      "expect": "SOP-MT-12",
+      "found": [
+        "SOP-MT-12 §3",
+        "SOP-MT-12 §1",
+        "SOP-MT-12 §4"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "what to do after replacing the spindle bearing",
+      "expect": "SOP-MT-12 §4",
+      "found": [
+        "SOP-MT-12 §4",
+        "SOP-MT-12 §1",
+        "SOP-MT-12 §3"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "lockout steps before working on the machine",
+      "expect": "SOP-MT-02 §2",
+      "found": [
+        "SOP-MT-02 §2",
+        "SOP-MT-02 §3",
+        "SOP-MT-02 §1"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "how to remove the lockout and restart the machine",
+      "expect": "SOP-MT-02 §3",
+      "found": [
+        "SOP-MT-02 §3",
+        "SOP-MT-02 §2",
+        "SOP-MT-02 §1"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "when should a batch be put on hold",
+      "expect": "SOP-QA-03 §3",
+      "found": [
+        "SOP-QA-03 §3",
+        "SOP-QA-03 §5",
+        "SOP-QA-03 §1"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "can we release the held batch before the trial",
+      "expect": "SOP-QA-03 §5",
+      "found": [
+        "SOP-QA-03 §5",
+        "SOP-QA-11 §4",
+        "SOP-QA-03 §4"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "how many trial pieces after a fix",
+      "expect": "SOP-QA-11 §2",
+      "found": [
+        "SOP-QA-11 §2",
+        "SOP-QA-11 §3",
+        "SOP-QA-11 §4"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "correct coolant concentration range",
+      "expect": "SOP-MT-08 §2",
+      "found": [
+        "SOP-MT-08 §2",
+        "SOP-MT-08 §1",
+        "SOP-MT-08 §3"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "parts going out of size as they cool down",
+      "expect": "SOP-MT-08 §1",
+      "found": [
+        "SOP-MT-08 §1",
+        "SOP-QA-07 §4",
+        "PF-2026-049"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "spindle radial play limit for CNC-3",
+      "expect": "MC-CNC-3 §2",
+      "found": [
+        "MC-CNC-3 §2",
+        "SOP-MT-12 §1",
+        "SOP-MT-12 §4"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "has CNC-3 had chatter marks before and what fixed it",
+      "expect": "PF-2026-044",
+      "found": [
+        "SOP-QA-07 §5",
+        "MC-CNC-3 §4",
+        "SOP-QA-07 §3"
+      ],
+      "rank": null
+    },
+    {
+      "q": "chatter on CNC-3 fixed by changing the insert",
+      "expect": "PF-2026-031",
+      "found": [
+        "SOP-QA-07 §5",
+        "SOP-QA-07 §3",
+        "PF-2026-031"
+      ],
+      "rank": 3
+    },
+    {
+      "q": "two fixes failed in a row, who decides next",
+      "expect": "SOP-QA-03 §6",
+      "found": [
+        "SOP-QA-03 §6",
+        "SOP-QA-11 §4",
+        "SOP-QA-07 §8"
+      ],
+      "rank": 1
+    },
+    {
+      "q": "which spare part number is the spindle bearing",
+      "expect": "MC-CNC-3 §3",
+      "found": [
+        "SOP-MT-12 §1",
+        "SOP-MT-12 §3",
+        "MC-CNC-3 §3"
+      ],
+      "rank": 3
+    }
+  ]
+}

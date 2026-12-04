@@ -64,12 +64,12 @@
         <a aria-current="page" href="/console.html" class="flex items-center gap-space-sm rounded bg-primary-container px-space-sm py-2.5 font-bold text-on-primary">
           <span class="material-symbols-outlined text-[20px]">view_timeline</span>Live action log
         </a>
-        <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
+        <a href="#incident-card" class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant hover:bg-surface-container">
           <span class="material-symbols-outlined text-[20px]">warning</span>Incidents
-        </span>
-        <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
+        </a>
+        <a href="#knowledge-card" class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant hover:bg-surface-container">
           <span class="material-symbols-outlined text-[20px]">menu_book</span>Plant knowledge (SOPs)
-        </span>
+        </a>
         <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
           <span class="material-symbols-outlined text-[20px]">quick_reference</span>Shift summary
         </span>
@@ -215,6 +215,18 @@
             </span>
           </div>
 
+          <!-- Plant knowledge: latest answers with their sources -->
+          <div id="knowledge-card" class="flex flex-col gap-space-xs rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="flex items-center gap-1.5 text-headline-md text-primary">
+                <span class="material-symbols-outlined text-[20px] text-secondary">menu_book</span>Plant knowledge</span>
+              <span id="knowledge-backend" class="rounded bg-surface-container px-2 py-0.5 text-label-sm uppercase text-on-surface-variant">–</span>
+            </div>
+            <ul id="knowledge" class="flex flex-col gap-space-xs">
+              <li class="text-body-sm text-on-surface-variant">No questions yet. Answers from SOPs, the machine card and past fixes appear here with their sources.</li>
+            </ul>
+          </div>
+
           <!-- Plant rules in force -->
           <div class="flex flex-col gap-space-xs rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
             <div class="flex items-center gap-1.5">
@@ -225,7 +237,7 @@
           </div>
 
           <!-- Incident dossier -->
-          <div class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div id="incident-card" class="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
             <div class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[20px] text-primary">assignment</span>
               <span class="text-headline-md text-primary">Incident</span>

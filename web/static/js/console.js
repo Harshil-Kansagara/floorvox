@@ -79,6 +79,19 @@ let actions = [];
 let filter = "all";
 const EMPTY_ROW = $("actions").innerHTML;
 
+const ms = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${n} ms`);
+
+function trace(a) {
+  if (!a.trace?.length) return "";
+  const steps = a.trace.map((t) => {
+    const tone = !t.ok ? "text-error" : t.kind === "erp" ? "text-primary" : "text-on-surface-variant";
+    const icon = t.kind === "erp" ? "database" : "smart_toy";
+    return `<span class="inline-flex items-center gap-0.5 ${tone}" title="${t.kind === "erp" ? "ERPNext write" : "Agent tool call"}">
+      <span class="material-symbols-outlined text-[13px]">${icon}</span>${esc(t.name)} <b class="tabular">${ms(t.ms)}</b></span>`;
+  });
+  return `<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-label-sm normal-case">${steps.join('<span class="text-outline">·</span>')}</div>`;
+}
+
 function row(a) {
   const [chipClass, chipText] = STATUS_CHIPS[a.status] ?? STATUS_CHIPS.proposed;
   const time = new Date(a.proposed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -106,7 +119,7 @@ function row(a) {
       <div class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-secondary">${KIND_ICONS[a.kind] ?? "bolt"}</span>
       <span class="text-headline-md text-primary">${esc(a.title)}</span></div>
       <span class="text-body-sm text-on-surface-variant">${esc(a.read_back)}</span>${notes}
-      <div class="flex flex-wrap gap-1">${refs}</div>${a.error ? `<span class="text-body-sm text-error">${esc(a.error)}</span>` : ""}</div></td>
+      <div class="flex flex-wrap gap-1">${refs}</div>${trace(a)}${a.error ? `<span class="text-body-sm text-error">${esc(a.error)}</span>` : ""}</div></td>
     <td class="px-4 py-3.5 align-top"><span class="inline-flex rounded-full px-2.5 py-1 text-label-sm uppercase ${chipClass}">${chipText}</span></td>
     <td class="px-4 py-3.5 align-top"><div class="flex flex-col"><span class="text-label-md text-on-surface">${esc(a.decided_by ?? "Awaiting supervisor")}</span>${consent}</div></td>
     <td class="px-4 py-3.5 text-right align-top"><div class="flex flex-wrap justify-end gap-2">${buttons}</div></td></tr>`;
@@ -193,6 +206,7 @@ const STAGE_LABELS = {
   verifying: "Verifying",
   reopened: "Reopened",
   closed: "Closed",
+  cancelled: "Cancelled",
 };
 const STAGE_ICONS = {
   reported: "report",
@@ -202,11 +216,12 @@ const STAGE_ICONS = {
   verifying: "fact_check",
   reopened: "replay",
   closed: "verified",
+  cancelled: "block",
 };
 const clock = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
 
 function renderIncident(incidents) {
-  const open = incidents.filter((i) => i.status !== "closed");
+  const open = incidents.filter((i) => !["closed", "cancelled"].includes(i.status));
   $("kpi-incidents").textContent = open.length;
   const incident = open[0] ?? incidents[0];
   if (!incident) return;
@@ -222,6 +237,7 @@ function renderIncident(incidents) {
   const flags = [
     incident.reopen_count ? `<span class="rounded bg-error-container px-2 py-0.5 text-label-sm uppercase text-on-error-container">Reopened ×${incident.reopen_count}</span>` : "",
     incident.escalated ? `<span class="rounded bg-error px-2 py-0.5 text-label-sm uppercase text-on-error">Escalated to plant lead</span>` : "",
+    incident.status === "cancelled" ? `<span class="rounded bg-surface-container-highest px-2 py-0.5 text-label-sm uppercase text-on-surface-variant">Cancelled · rejection undone</span>` : "",
   ].join("");
   const fixes = incident.fixes.map((fx) => {
     const result = fx.result
@@ -253,7 +269,7 @@ function erpCopy(incident) {
       <span>ERPNext copy not saved: ${esc(incident.erp_error)}. FloorVox retries on the next change.</span></div>`;
   }
   if (!incident.erp_ref) return "";
-  const state = incident.status === "closed" ? "Resolved" : "Open";
+  const state = { closed: "Resolved", cancelled: "Cancelled" }[incident.status] ?? "Open";
   return `<span class="flex w-fit items-center gap-1 rounded bg-surface-container-high px-2 py-0.5 text-label-sm text-primary">
     <span class="material-symbols-outlined text-[16px]">verified_user</span>ERPNext Non Conformance ${esc(incident.erp_ref.name)} · ${state}</span>`;
 }
@@ -280,6 +296,28 @@ async function showRules() {
   }
 }
 
+// Plant knowledge: the latest answers and their sources
+async function refreshKnowledge() {
+  try {
+    const body = await (await fetch("/api/knowledge/recent")).json();
+    $("knowledge-backend").textContent = body.backend === "agent-search" ? "Agent Search" : "In-memory";
+    if (!body.entries.length) return;
+    $("knowledge").innerHTML = body.entries.slice(0, 5).map((e) => {
+      const sources = e.sources.map((s) => `<span class="rounded bg-surface-container-high px-1.5 py-0.5 text-label-sm text-primary">${esc(s)}</span>`).join(" ");
+      const icon = e.kind === "diagnosis" ? "troubleshoot" : "menu_book";
+      return `<li class="flex flex-col gap-1 rounded-lg bg-surface-container-low p-space-sm">
+        <span class="flex items-center gap-1 text-body-sm font-bold text-primary"><span class="material-symbols-outlined text-[16px] text-secondary">${icon}</span>${esc(e.asked)}</span>
+        <span class="text-body-sm text-on-surface-variant">${esc(e.summary)}</span>
+        <div class="flex flex-wrap items-center gap-1">${sources || '<span class="text-label-sm text-outline">no source found</span>'}
+          <span class="ml-auto text-label-sm text-outline">${clock(e.at)} · ${ms(e.ms)}</span></div></li>`;
+    }).join("");
+  } catch {
+    /* the panel keeps its last content */
+  }
+}
+
+refreshKnowledge();
+setInterval(refreshKnowledge, 4000);
 showRules();
 refreshActions();
 setInterval(refreshActions, 3000);

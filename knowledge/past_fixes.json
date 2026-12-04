@@ -1,0 +1,49 @@
+[
+  {
+    "id": "PF-2026-031",
+    "date": "2026-08-12",
+    "machine": "CNC-3",
+    "item": "FLG-D120",
+    "defect": "chatter marks",
+    "tried": ["reduce spindle speed (failed: 2 of 10 still with chatter)"],
+    "cause": "chipped insert",
+    "fix": "insert changed as per SOP-TL-05",
+    "result": "passed: 0 of 10 with chatter marks"
+  },
+  {
+    "id": "PF-2026-044",
+    "date": "2026-10-21",
+    "machine": "CNC-3",
+    "item": "FLG-D120",
+    "defect": "chatter marks",
+    "tried": [
+      "insert changed (failed: 3 of 10 still with chatter)",
+      "reduce cutting load (failed: 2 of 10 still with chatter)"
+    ],
+    "cause": "spindle bearing play, measured above the machine card limit",
+    "fix": "spindle bearings replaced as per SOP-MT-12",
+    "result": "passed: 0 of 10 with chatter marks"
+  },
+  {
+    "id": "PF-2026-049",
+    "date": "2026-11-06",
+    "machine": "CNC-5",
+    "item": "SHF-A40",
+    "defect": "size variation",
+    "tried": [],
+    "cause": "coolant concentration below range",
+    "fix": "coolant topped up with premix as per SOP-MT-08",
+    "result": "passed: 0 of 10 out of size"
+  },
+  {
+    "id": "PF-2026-053",
+    "date": "2026-11-19",
+    "machine": "CNC-5",
+    "item": "SHF-A40",
+    "defect": "chatter marks",
+    "tried": [],
+    "cause": "long shaft without tailstock support",
+    "fix": "tailstock support added as per SOP-QA-07 section 6",
+    "result": "passed: 0 of 10 with chatter marks"
+  }
+]

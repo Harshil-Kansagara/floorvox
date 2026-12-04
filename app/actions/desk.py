@@ -2,18 +2,22 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
+from typing import TypeVar
 
 from app.actions.events import ActionEvents
 from app.actions.ledger import ActionLedger
 from app.erp.gateway import ErpError, ErpGateway
 from app.incidents.desk import IncidentDesk
-from app.models.actions import Action, ActionKind, ActionStatus, ProposalResult
+from app.models.actions import Action, ActionKind, ActionStatus, ProposalResult, TraceStep
 from app.models.erp import DocStatus, MachineStatus
 from app.models.incidents import IncidentStatus, SuccessCriteria
 from app.policy.engine import PolicyEngine
+
+T = TypeVar("T")
 
 logger = logging.getLogger("floorvox.actions")
 
@@ -22,6 +26,14 @@ MACHINE_STATUS_ON_COMMIT = {
     ActionKind.HOLD: MachineStatus.PROBLEM,
     ActionKind.RELEASE: MachineStatus.PRODUCTION,
 }
+
+
+def _same(stored: object, asked: object) -> bool:
+    if isinstance(stored, str) and isinstance(asked, str):
+        return stored.strip().casefold() == asked.strip().casefold()
+    if isinstance(stored, int | float) and isinstance(asked, int | float):
+        return float(stored) == float(asked)
+    return stored == asked
 
 
 def _release_read_back(batch: str, pieces: float, machine: str, stopped: bool) -> str:
@@ -59,6 +71,10 @@ class ActionDesk:
     async def propose_rejection(
         self, session_id: str | None, machine: str, batch: str, quantity: float, defect: str
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id, ActionKind.REJECTION, machine=machine, batch=batch, quantity=quantity
+        ):
+            return duplicate
         try:
             item_code = await self._erp.batch_item(batch)
             quantities = await self._erp.batch_quantities(batch)
@@ -70,14 +86,19 @@ class ActionDesk:
         if not check.allowed:
             return ProposalResult(ok=False, message=check.message)
         reason = defect or "not stated"
+        trace: list[TraceStep] = []
         try:
-            draft = await self._erp.draft_batch_transfer(
-                item_code,
-                batch,
-                quantity,
-                "finished",
-                "rejected",
-                f"FloorVox: {reason} on {machine}",
+            draft = await self._erp_write(
+                trace,
+                "draft Stock Entry",
+                self._erp.draft_batch_transfer(
+                    item_code,
+                    batch,
+                    quantity,
+                    "finished",
+                    "rejected",
+                    f"FloorVox: {reason} on {machine}",
+                ),
             )
         except ErpError as exc:
             return ProposalResult(ok=False, message=str(exc))
@@ -93,6 +114,7 @@ class ActionDesk:
             reason=reason,
             policy_notes=check.notes,
             erp_refs=[draft],
+            trace=trace,
         )
         await self._store(action)
         message = action.read_back
@@ -103,6 +125,10 @@ class ActionDesk:
     async def propose_hold(
         self, session_id: str | None, machine: str, batch: str, reason: str
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id, ActionKind.HOLD, machine=machine, batch=batch
+        ):
+            return duplicate
         try:
             await self._erp.machine_status(machine)
             machine_known = True
@@ -116,17 +142,21 @@ class ActionDesk:
         check = self._policy.check_hold(machine_known, pieces)
         if not check.allowed:
             return ProposalResult(ok=False, message=check.message)
-        refs = []
+        refs, trace = [], []
         if pieces:
             try:
                 refs.append(
-                    await self._erp.draft_batch_transfer(
-                        item_code,
-                        batch,
-                        pieces,
-                        "finished",
-                        "quarantine",
-                        f"FloorVox hold: {reason}",
+                    await self._erp_write(
+                        trace,
+                        "draft Stock Entry",
+                        self._erp.draft_batch_transfer(
+                            item_code,
+                            batch,
+                            pieces,
+                            "finished",
+                            "quarantine",
+                            f"FloorVox hold: {reason}",
+                        ),
                     )
                 )
             except ErpError as exc:
@@ -143,6 +173,7 @@ class ActionDesk:
             reason=reason,
             policy_notes=check.notes,
             erp_refs=refs,
+            trace=trace,
         )
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
@@ -150,6 +181,10 @@ class ActionDesk:
     async def propose_purchase(
         self, session_id: str | None, item_code: str, quantity: float, reason: str
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id, ActionKind.PURCHASE, item_code=item_code, quantity=quantity
+        ):
+            return duplicate
         try:
             item, levels = await asyncio.gather(
                 self._erp.item_info(item_code), self._erp.stock_levels(item_code)
@@ -161,9 +196,14 @@ class ActionDesk:
         check = self._policy.check_purchase(quantity, value, in_stock)
         if not check.allowed:
             return ProposalResult(ok=False, message=check.message)
+        trace: list[TraceStep] = []
         try:
-            draft = await self._erp.draft_purchase_request(
-                item_code, quantity, date.today() + timedelta(days=2), f"FloorVox: {reason}"
+            draft = await self._erp_write(
+                trace,
+                "draft Material Request",
+                self._erp.draft_purchase_request(
+                    item_code, quantity, date.today() + timedelta(days=2), f"FloorVox: {reason}"
+                ),
             )
         except ErpError as exc:
             return ProposalResult(ok=False, message=str(exc))
@@ -180,6 +220,7 @@ class ActionDesk:
             policy_notes=check.notes,
             requires_approval=check.requires_approval,
             erp_refs=[draft],
+            trace=trace,
         )
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
@@ -193,6 +234,10 @@ class ActionDesk:
         allowed_defects: int,
         defect: str,
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id, ActionKind.FIX, machine=machine, reason=fix
+        ):
+            return duplicate
         incident = await self._open_incident(machine)
         if incident is None:
             return ProposalResult(ok=False, message=f"There is no open incident on {machine}.")
@@ -224,6 +269,14 @@ class ActionDesk:
     async def propose_verification(
         self, session_id: str | None, machine: str, trial_pieces: int, defective: int
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id,
+            ActionKind.VERIFICATION,
+            machine=machine,
+            quantity=trial_pieces,
+            defective=defective,
+        ):
+            return duplicate
         incident = await self._open_incident(machine)
         fix = incident.current_fix if incident else None
         if fix is None or fix.result is not None:
@@ -259,6 +312,10 @@ class ActionDesk:
     async def propose_release(
         self, session_id: str | None, machine: str, batch: str
     ) -> ProposalResult:
+        if duplicate := await self._open_duplicate(
+            session_id, ActionKind.RELEASE, machine=machine, batch=batch
+        ):
+            return duplicate
         incidents = await self._incidents.recent(50) if self._incidents else []
         incident = next((i for i in incidents if i.machine == machine), None)
         if incident is None or incident.status != IncidentStatus.CLOSED:
@@ -278,13 +335,17 @@ class ActionDesk:
                 message=f"Nothing to release: batch {batch} has no pieces on hold and "
                 f"{machine} is already in Production.",
             )
-        refs = []
+        refs, trace = [], []
         if pieces:
             remark = f"FloorVox: release after {incident.id}"
             try:
                 refs.append(
-                    await self._erp.draft_batch_transfer(
-                        item_code, batch, pieces, "quarantine", "finished", remark
+                    await self._erp_write(
+                        trace,
+                        "draft Stock Entry",
+                        self._erp.draft_batch_transfer(
+                            item_code, batch, pieces, "quarantine", "finished", remark
+                        ),
                     )
                 )
             except ErpError as exc:
@@ -301,6 +362,7 @@ class ActionDesk:
             reason=f"Fix verified in {incident.id}",
             incident_id=incident.id,
             erp_refs=refs,
+            trace=trace,
         )
         await self._store(action)
         return ProposalResult(ok=True, message=action.read_back, action=action)
@@ -347,10 +409,15 @@ class ActionDesk:
         try:
             for ref in reversed(action.erp_refs):
                 if ref.docstatus == DocStatus.SUBMITTED:
-                    await self._erp.cancel(ref)
+                    await self._erp_write(
+                        action.trace, f"cancel {ref.doctype}", self._erp.cancel(ref)
+                    )
             if action.kind in MACHINE_STATUS_ON_COMMIT and action.previous_machine_status:
-                await self._erp.set_machine_status(
-                    action.machine, MachineStatus(action.previous_machine_status)
+                previous = MachineStatus(action.previous_machine_status)
+                await self._erp_write(
+                    action.trace,
+                    f"Workstation → {previous.value}",
+                    self._erp.set_machine_status(action.machine, previous),
                 )
         except ErpError as exc:
             raise ActionError(f"ERP could not undo: {exc}") from exc
@@ -374,15 +441,62 @@ class ActionDesk:
         return [
             a for a in await self._ledger.recent(50) if a.session_id == session_id and a.status.open
         ]
-    
+
+    async def _open_duplicate(
+        self, session_id: str | None, kind: ActionKind, **expected: object
+    ) -> ProposalResult | None:
+        """The same open proposal from the same session, if there is one. Voice turns can
+        overlap (the supervisor repeats a slow question, the model answers both), and two
+        identical drafts would mean two read-backs and a stray draft in the ERP."""
+        if session_id is None:
+            return None
+        for action in await self._ledger.recent(30):
+            if action.session_id != session_id or action.kind != kind or not action.status.open:
+                continue
+            values = {**action.model_dump(), **action.details}
+            if all(_same(values.get(k), v) for k, v in expected.items()):
+                logger.info(
+                    "duplicate proposal", extra={"fields": {"action_id": action.id, "kind": kind}}
+                )
+                return ProposalResult(ok=True, message=action.read_back, action=action)
+        return None
+
+    async def add_trace(self, action_id: str, steps: list[TraceStep]) -> None:
+        """Adds the agent's tool calls behind an action (from ToolCallMonitor), in time order.
+        A trace is not a decision, so the incident is not told about it."""
+        action = await self._ledger.get(action_id)
+        if action is None or not steps:
+            return
+        action.trace = sorted([*action.trace, *steps], key=lambda t: t.started_at)
+        await self._ledger.save(action)
+        self._events.publish(action)
+
     # Internals
+
+    async def _erp_write(self, trace: list[TraceStep], name: str, call: Awaitable[T]) -> T:
+        started_at, started, ok = self._now(), time.perf_counter(), True
+        try:
+            return await call
+        except ErpError:
+            ok = False
+            raise
+        finally:
+            ms = int((time.perf_counter() - started) * 1000)
+            trace.append(TraceStep(kind="erp", name=name, started_at=started_at, ms=ms, ok=ok))
 
     async def _commit(self, action: Action) -> Action:
         try:
-            action.erp_refs = [await self._erp.submit(ref) for ref in action.erp_refs]
+            action.erp_refs = [
+                await self._erp_write(action.trace, f"submit {ref.doctype}", self._erp.submit(ref))
+                for ref in action.erp_refs
+            ]
             target = MACHINE_STATUS_ON_COMMIT.get(action.kind)
             if target and action.machine:
-                previous = await self._erp.set_machine_status(action.machine, target)
+                previous = await self._erp_write(
+                    action.trace,
+                    f"Workstation → {target.value}",
+                    self._erp.set_machine_status(action.machine, target),
+                )
                 action.previous_machine_status = previous.value
         except ErpError as exc:
             await self._discard_drafts(action)
@@ -398,7 +512,9 @@ class ActionDesk:
         for ref in action.erp_refs:
             if ref.docstatus == DocStatus.DRAFT:
                 try:
-                    await self._erp.discard(ref)
+                    await self._erp_write(
+                        action.trace, f"delete draft {ref.doctype}", self._erp.discard(ref)
+                    )
                 except ErpError:
                     logger.warning("Could not delete draft %s %s", ref.doctype, ref.name)
 

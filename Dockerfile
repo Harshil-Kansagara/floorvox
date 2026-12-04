@@ -10,6 +10,7 @@ RUN uv sync --no-dev --no-install-project
 
 COPY app ./app
 COPY web ./web
+COPY knowledge ./knowledge
 
 ENV PATH="/srv/.venv/bin:$PATH" PORT=8080 APP_ENV=cloud
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

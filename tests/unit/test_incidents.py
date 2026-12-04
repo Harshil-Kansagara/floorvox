@@ -125,3 +125,57 @@ async def test_undoing_a_failed_trial_restores_the_fix() -> None:
 def test_verifier(pieces: int, defective: int, passed: bool) -> None:
     criteria = SuccessCriteria(trial_pieces=10, allowed_defects=0)
     assert OutcomeVerifier().check(criteria, pieces, defective).passed is passed
+
+
+def test_step5_records_still_load_after_the_rename() -> None:
+    from app.models.actions import Action
+    from app.models.incidents import Incident
+
+    action = Action.model_validate(
+        {
+            "id": "ACT-1",
+            "kind": "work_order",
+            "title": "Fix on CNC-3: reduce load",
+            "read_back": "",
+            "proposed_at": "2026-12-03T13:44:00Z",
+            "details": {"work_order_id": "WO-01-ABCD"},
+        }
+    )
+    assert action.kind == "fix" and action.details == {"fix_id": "WO-01-ABCD"}
+    incident = Incident.model_validate(
+        {
+            "id": "INC-1",
+            "machine": "CNC-3",
+            "defect": "chatter marks",
+            "opened_at": "2026-12-03T13:40:00Z",
+            "work_orders": [
+                {
+                    "id": "WO-01-ABCD",
+                    "fix": "reduce load",
+                    "criteria": {"trial_pieces": 10, "allowed_defects": 0},
+                    "approved_at": "2026-12-03T13:44:00Z",
+                }
+            ],
+        }
+    )
+    assert incident.current_fix.description == "reduce load"
+
+
+async def test_undoing_the_only_rejection_cancels_the_incident() -> None:
+    desk, incidents, _ = make()
+    proposal = await desk.propose_rejection("s", "CNC-3", "B-217", 15, "chatter marks")
+    await yes(desk, proposal)
+    incident = await incidents.open_for_machine("CNC-3")
+    await desk.undo(proposal.action.id, "supervisor (voice)")
+    cancelled = await incidents.get(incident.id)
+    assert cancelled.status == IncidentStatus.CANCELLED and not cancelled.status.open
+    assert await incidents.open_for_machine("CNC-3") is None
+
+
+async def test_undoing_a_rejection_after_more_happened_keeps_the_incident() -> None:
+    desk, incidents, _ = make()
+    first = await desk.propose_rejection("s", "CNC-3", "B-217", 45, "chatter marks")
+    await yes(desk, first)
+    await yes(desk, await desk.propose_hold("s", "CNC-3", "B-217", "reject rate 15%"))
+    await desk.undo(first.action.id, "supervisor (voice)")
+    assert (await incidents.open_for_machine("CNC-3")).status == IncidentStatus.ON_HOLD

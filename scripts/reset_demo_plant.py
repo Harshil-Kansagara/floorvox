@@ -3,8 +3,8 @@
 Undoes everything FloorVox did in ERPNext, the way a plant would: submitted documents are
 cancelled (they stay visible as Cancelled, the audit trail is kept) and drafts are deleted. Only
 documents created by FloorVox's own API user are touched, never the seed's opening stock or
-anything a person entered. FloorVox's Non Conformance copies are deleted. Then CNC-3 goes back to
-Production, and the action log and the incidents are cleared.
+anything a person entered. FloorVox's Non Conformance copies are closed (status Cancelled).
+Then CNC-3 goes back to Production, and the action log and the incidents are cleared.
 
     uv run python -m scripts.reset_demo_plant --check      # list what would be reset
     uv run python -m scripts.reset_demo_plant              # reset ERPNext and the action log
@@ -22,7 +22,7 @@ from app.actions.factory import ActionLedgerFactory
 from app.actions.ledger import ActionLedger
 from app.core.config import get_settings
 from app.erp.demo_plant import ITEMS, MACHINE
-from app.erp.erpnext import ErpNextGateway, FrappeClient
+from app.erp.erpnext import NON_CONFORMANCE, ErpNextGateway, FrappeClient
 from app.erp.gateway import ErpError
 from app.incidents.factory import IncidentRepositoryFactory
 from app.incidents.repository import IncidentRepository
@@ -32,8 +32,11 @@ from app.models.erp import DocStatus, ErpDocRef, MachineStatus
 FLOORVOX_DOCTYPES = {
     "Stock Entry": [["stock_entry_type", "=", "Material Transfer"]],
     "Material Request": [],
-    "Non Conformance": [],
+    # Quality records are closed, not deleted: their history stays, and no delete right is needed.
+    # Only Open ones: a Resolved record is the history of a verified fix and stays as it is.
+    "Non Conformance": [["status", "=", "Open"]],
 }
+# Skipped with a note (not a failure) if the API user cannot read them, e.g. no Quality role yet.
 OPTIONAL_DOCTYPES = {"Non Conformance"}
 
 
@@ -99,6 +102,9 @@ class DemoPlantReset:
             self.lines.append("(documents cancelled above are purged too in a real run)")
 
     async def _reset_doc(self, ref: ErpDocRef) -> None:
+        if ref.doctype == NON_CONFORMANCE:
+            await self._close_quality_record(ref)
+            return
         verb = "cancel" if ref.docstatus == DocStatus.SUBMITTED else "delete draft"
         self.lines.append(f"{verb:<12} {ref.doctype} {ref.name}")
         if self._dry_run:
@@ -107,6 +113,17 @@ class DemoPlantReset:
             await self._erp.cancel(ref)
         else:
             await self._erp.discard(ref)
+
+    async def _close_quality_record(self, ref: ErpDocRef) -> None:
+        """Marks FloorVox's Non Conformance Cancelled. A refusal is reported, not fatal: quality
+        records do not affect stock, so the rest of the reset still runs."""
+        self.lines.append(f"{'close':<12} {ref.doctype} {ref.name} (status Cancelled)")
+        if self._dry_run:
+            return
+        try:
+            await self._client.update(ref.doctype, ref.name, {"status": "Cancelled"})
+        except ErpError as exc:
+            self.lines.append(f"{'kept':<12} {ref.doctype} {ref.name}: {exc}")
 
 
 class FloorVoxRecordsReset:

@@ -210,3 +210,18 @@ async def test_release_only_restarts_the_machine_when_no_pieces_are_held() -> No
     release = await desk.propose_release("s1", "CNC-3", "B-217")
     assert release.ok and release.action.read_back == "Restart CNC-3."
     assert release.action.erp_refs == []
+
+
+async def test_a_repeated_proposal_returns_the_open_one_instead_of_a_second_draft() -> None:
+    desk, _, _ = make_with_incidents()
+    first = await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks")
+    again = await desk.propose_rejection("s1", "cnc-3", "B-217", 45.0, "chatter marks")
+    assert again.ok and again.action.id == first.action.id
+    other_session = await desk.propose_rejection("s2", "CNC-3", "B-217", 45, "chatter marks")
+    assert other_session.action.id != first.action.id
+    await commit(desk, first)
+    fix = await desk.propose_fix("s1", "CNC-3", "replace spindle bearing", 10, 0, "")
+    same_fix = await desk.propose_fix("s1", "CNC-3", "Replace spindle bearing", 10, 0, "")
+    assert same_fix.action.id == fix.action.id
+    different = await desk.propose_fix("s1", "CNC-3", "change insert", 10, 0, "")
+    assert different.action.id != fix.action.id

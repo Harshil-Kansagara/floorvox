@@ -16,6 +16,8 @@ class FakeSite:
         self.list_filters: list = []
         self.status = "Problem"
         self.quality_forbidden = False
+        self.quality_read_only = False
+        self.closed: dict[str, str] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
@@ -63,6 +65,12 @@ class FakeSite:
         if method == "DELETE":
             self.deleted.append(path.rsplit("/", 1)[1])
             return httpx.Response(202, json={"message": "ok"})
+        if path.startswith("/api/resource/Non Conformance/") and method == "PUT":
+            name = path.rsplit("/", 1)[1]
+            if self.quality_read_only:
+                return httpx.Response(403, json={"exc_type": "PermissionError"})
+            self.closed[name] = json.loads(request.content)["status"]
+            return httpx.Response(200, json={"data": {"name": name}})
         if path == "/api/resource/Workstation/CNC-3":
             if method == "PUT":
                 self.status = json.loads(request.content)["status"]
@@ -74,7 +82,8 @@ async def test_reset_cancels_newest_first_and_restores_machine() -> None:
     site = FakeSite()
     client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
     await DemoPlantReset(ErpNextGateway(client), client, dry_run=False).run()
-    assert site.deleted == ["STE-3", "QA-NC-1"]
+    assert site.deleted == ["STE-3"]
+    assert site.closed == {"QA-NC-1": "Cancelled"}  # quality record closed, not deleted
     assert site.cancelled == ["STE-2", "STE-1"]
     assert site.status == "Production"
     filters = site.list_filters[0]
@@ -131,3 +140,29 @@ async def test_reset_continues_when_the_quality_module_is_not_readable() -> None
     await reset.run()
     assert site.cancelled == ["STE-2", "STE-1"] and site.status == "Production"
     assert any(line.startswith("skipped") and "Non Conformance" in line for line in reset.lines)
+
+
+async def test_a_refused_quality_record_does_not_stop_the_reset() -> None:
+    site = FakeSite()
+    site.quality_read_only = True  # e.g. the role may read Non Conformance but not change it
+    client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
+    reset = DemoPlantReset(ErpNextGateway(client), client, dry_run=False)
+    await reset.run()
+    assert site.cancelled == ["STE-2", "STE-1"] and site.status == "Production"
+    assert any(line.startswith("kept") and "QA-NC-1" in line for line in reset.lines)
+
+
+async def test_only_open_quality_records_are_closed() -> None:
+    site = FakeSite()
+    client = FrappeClient("https://erp.test", "k", "s", transport=httpx.MockTransport(site))
+    seen = []
+    original = client.get_list
+
+    async def spy(doctype, filters=None, *args, **kwargs):
+        if doctype == "Non Conformance":
+            seen.append(filters)
+        return await original(doctype, filters, *args, **kwargs)
+
+    client.get_list = spy
+    await DemoPlantReset(ErpNextGateway(client), client, dry_run=True).run()
+    assert ["status", "=", "Open"] in seen[0]  # Resolved records are left as history

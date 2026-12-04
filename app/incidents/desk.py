@@ -154,6 +154,11 @@ class IncidentDesk:
         incident = await self._incident_for(action)
         if incident is None:
             return None
+        only_the_report = incident.action_ids == [action.id] and not incident.fixes
+        if action.kind == ActionKind.REJECTION and only_the_report:
+            incident.closed_at = self._now()
+            note = f"Cancelled: {action.title} was undone"
+            return await self._advance(incident, IncidentStatus.CANCELLED, note, action.decided_by)
         if action.kind == ActionKind.FIX and incident.fixes:
             incident.fixes.pop()
             incident.status = IncidentStatus.INVESTIGATING

@@ -16,3 +16,10 @@ def test_prompt_leaves_the_verdict_to_the_verifier() -> None:
     assert "Never decide yourself whether a fix worked" in prompt
     for tool in ("propose_fix", "report_trial_result", "propose_release", "incident_status"):
         assert f"`{tool}`" in prompt
+
+
+def test_prompt_keeps_knowledge_to_cited_documents_and_safety_verbatim() -> None:
+    prompt = PromptLibrary().load("floor_agent")
+    assert "`lookup_sop`" in prompt and "`suggest_causes`" in prompt
+    assert "Never answer from general knowledge" in prompt
+    assert "word for word" in prompt and "never translate, shorten, reorder or add a step" in prompt

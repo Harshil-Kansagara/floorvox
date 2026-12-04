@@ -32,6 +32,7 @@ Work Order is a production order and does not fit a corrective fix.
 - The quality team sees every FloorVox incident in Quality › Non Conformance, with the full story.
 - Edits made by people to a FloorVox Non Conformance are overwritten at the incident's next change.
   Preventive Action is never written, so people can use it freely.
-- The demo reset deletes FloorVox's Non Conformance copies; the Quality Procedure stays.
+- The demo reset closes FloorVox's Non Conformance copies (status Cancelled) instead of deleting
+  them, so no delete right is needed and the quality history stays; the Quality Procedure stays.
 - The API user needs the Quality Manager role; `scripts.erpnext_check` verifies the fields FloorVox
   writes exist on the site.

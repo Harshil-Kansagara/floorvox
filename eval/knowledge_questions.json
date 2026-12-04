@@ -1,0 +1,25 @@
+{
+  "about": "Retrieval eval for FloorVox plant knowledge. A question passes if the expected source is among the top 3 results. Sources are a document ID (any section counts) or a section 'SOP-QA-07 §7'.",
+  "questions": [
+    {"q": "what causes chatter marks on a turned part", "expect": "SOP-QA-07"},
+    {"q": "chatter keeps coming back after every fix, what should we check", "expect": "SOP-QA-07 §7"},
+    {"q": "how do I check if the insert is worn", "expect": "SOP-QA-07 §3"},
+    {"q": "how long should the tool overhang be", "expect": "SOP-TL-05 §3"},
+    {"q": "should I reduce spindle speed or increase feed for chatter", "expect": "SOP-QA-07 §5"},
+    {"q": "long thin part is vibrating in the chuck", "expect": "SOP-QA-07 §6"},
+    {"q": "steps to replace the spindle bearing on CNC-3", "expect": "SOP-MT-12"},
+    {"q": "what to do after replacing the spindle bearing", "expect": "SOP-MT-12 §4"},
+    {"q": "lockout steps before working on the machine", "expect": "SOP-MT-02 §2"},
+    {"q": "how to remove the lockout and restart the machine", "expect": "SOP-MT-02 §3"},
+    {"q": "when should a batch be put on hold", "expect": "SOP-QA-03 §3"},
+    {"q": "can we release the held batch before the trial", "expect": "SOP-QA-03 §5"},
+    {"q": "how many trial pieces after a fix", "expect": "SOP-QA-11 §2"},
+    {"q": "correct coolant concentration range", "expect": "SOP-MT-08 §2"},
+    {"q": "parts going out of size as they cool down", "expect": "SOP-MT-08 §1"},
+    {"q": "spindle radial play limit for CNC-3", "expect": "MC-CNC-3 §2"},
+    {"q": "has CNC-3 had chatter marks before and what fixed it", "expect": "PF-2026-044"},
+    {"q": "chatter on CNC-3 fixed by changing the insert", "expect": "PF-2026-031"},
+    {"q": "two fixes failed in a row, who decides next", "expect": "SOP-QA-03 §6"},
+    {"q": "which spare part number is the spindle bearing", "expect": "MC-CNC-3 §3"}
+  ]
+}

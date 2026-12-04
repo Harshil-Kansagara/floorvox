@@ -102,6 +102,7 @@ class Conversation {
     wrap.append(header, body);
     this.container.append(wrap);
     this.open[kind] = { text, chip, wrap };
+    this.turns.push({ at: new Date().toISOString(), who: kind === "heard" ? "supervisor" : "floorvox", text, chip, wrap });
     return this.open[kind];
   }
 

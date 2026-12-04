@@ -19,14 +19,11 @@ STATUS_LABELS = {
     IncidentStatus.VERIFYING: "Verifying",
     IncidentStatus.REOPENED: "Reopened",
     IncidentStatus.CLOSED: "Closed",
+    IncidentStatus.CANCELLED: "Cancelled",
 }
 
 class NonConformanceMirror:
-    def __init__(
-        self, 
-        erp: ErpGateway,
-        repository: IncidentRepository
-    ) -> None:
+    def __init__(self, erp: ErpGateway, repository: IncidentRepository) -> None:
         self._erp = erp
         self._repo = repository
         self._dirty: set[str] = set()
@@ -113,4 +110,5 @@ class NonConformanceMirror:
             details=details,
             corrective_action=corrective,
             resolved=incident.status == IncidentStatus.CLOSED,
+            cancelled=incident.status == IncidentStatus.CANCELLED,
         )

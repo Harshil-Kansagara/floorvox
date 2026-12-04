@@ -351,9 +351,11 @@ class PlantToolkit:
         reply["incident"] = {"id": incident.id, "status": incident.status.value}
         if action.kind == ActionKind.VERIFICATION:
             if incident.status == IncidentStatus.CLOSED:
-                reply["message"] = (
-                    "Recorded. The fix met the agreed criteria; the incident is closed. "
-                    "Offer to release the held batch and restart the machine."
+                held = any(t.status == IncidentStatus.ON_HOLD for t in incident.timeline)
+                reply["message"] = "Recorded. The fix met the agreed criteria; the incident is " + (
+                    "closed. Offer to release the held batch and restart the machine."
+                    if held
+                    else "closed. Nothing was held, so there is nothing to release."
                 )
             else:
                 reply["message"] = (

@@ -103,7 +103,6 @@ Region used throughout: **`asia-south1` (Mumbai)**.
 | Discovery Engine API | Agent Search over SOPs and past fixes |
 | Secret Manager API | Secrets in production |
 | Cloud Logging API | Logs from Cloud Run |
-| Cloud Storage API | SOP documents |
 
 **Create the Firestore database** `floorvox-db` (Standard edition, real-time updates on), location `asia-south1`.
 The location cannot be changed after creation.
@@ -117,7 +116,6 @@ The location cannot be changed after creation.
 | Discovery Engine User | Query Agent Search |
 | Secret Manager Secret Accessor | Read secrets at runtime |
 | Logs Writer | Write logs |
-| Storage Object Viewer | Read SOP documents |
 
 **Grant the build service account** `PROJECT_NUMBER-compute@developer.gserviceaccount.com` the
 **Cloud Run Builder** role, so `gcloud run deploy --source` can build the container.
@@ -212,7 +210,7 @@ uv run python -m scripts.reset_demo_plant --purge   # same, then delete the canc
 ```
 
 The reset cancels the documents FloorVox's API user submitted (they stay visible as Cancelled),
-deletes its drafts and its Non Conformance copies, sets CNC-3 back to Production and clears the
+deletes its drafts, closes its Non Conformance copies (status Cancelled), sets CNC-3 back to Production and clears the
 action log and incidents. `--purge` also deletes FloorVox's cancelled documents, for clean lists
 before a demo recording; ERPNext keeps any that other records still link to, and the script says
 which. The seed's opening stock and anything entered by people are never touched.
@@ -236,6 +234,31 @@ printf '%s' '<api-secret>' | gcloud secrets create erpnext-api-secret --data-fil
 ```
 
 How FloorVox actions map to ERPNext documents: [ADR 0006](docs/adr/0006-erpnext-integration.md).
+
+### 7. Plant knowledge (Agent Search)
+
+FloorVox answers questions from the plant's own SOPs, machine card and past fixes, and suggests the
+likely causes of an incident with their sources ([ADR 0010](docs/adr/0010-cited-knowledge-and-diagnosis.md)).
+The demo plant's documents are in [`knowledge/`](knowledge/README.md). Without Agent Search,
+FloorVox searches the same documents in memory.
+
+1. Enable the **Discovery Engine API** and give your own account the **Discovery Engine Admin**
+   role (the runtime account already has Discovery Engine User).
+2. Create the data store and search app, and load the documents (safe to rerun after editing them):
+
+```bash
+uv run python -m scripts.setup_agent_search --check
+uv run python -m scripts.setup_agent_search
+```
+
+3. Set `AGENT_SEARCH_ENGINE=floorvox-knowledge-app` in `.env`, wait a few minutes for indexing,
+   then measure retrieval on the 20 questions in `eval/knowledge_questions.json`:
+
+```bash
+uv run python -m scripts.knowledge_eval
+```
+
+The result (hit@3, hit@1, search time) is saved in `eval/results/`.
 
 ### Common commands
 
@@ -266,6 +289,9 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | `ERPNEXT_URL` | ERPNext site (empty = built-in demo plant) | `https://your-site.frappe.cloud` |
 | `ERPNEXT_API_KEY` / `ERPNEXT_API_SECRET` | FloorVox API user's keys (Secret Manager on Cloud Run) | — |
 | `ERPNEXT_COMPANY` | Company to use (empty = the site's first) | — |
+| `AGENT_SEARCH_ENGINE` | Agent Search app ID (empty = search the documents in memory) | `floorvox-knowledge-app` |
+| `AGENT_SEARCH_DATA_STORE` | Agent Search data store ID | `floorvox-knowledge` |
+| `AGENT_SEARCH_LOCATION` | Agent Search location | `global` |
 | `PLANT_REJECT_RATE_LIMIT` | Reject rate above which FloorVox proposes a hold | `0.05` |
 | `PLANT_APPROVAL_LIMIT_INR` | Purchases above this need the plant lead | `5000` |
 | `PLANT_UNDO_WINDOW_S` | Seconds a committed action can be undone | `120` |
@@ -297,10 +323,11 @@ floorvox/
 │   ├── actions/          # ActionDesk: propose, confirm, undo; the action log (Firestore)
 │   ├── incidents/        # Incident lifecycle and the outcome verifier (Firestore)
 │   ├── policy/           # Plant rules and the spoken-consent check
+│   ├── knowledge/        # Plant documents: search (Agent Search or in-memory), cited diagnosis
 │   ├── erp/              # ERP gateway: ERPNext adapter, in-memory demo plant
 │   └── models/           # Pydantic schemas
 ├── web/                  # Progressive web app: voice screen (index) and action log (console)
-├── seed/                 # Demo plant data, synthetic SOPs and past fixes
+├── knowledge/            # Demo plant SOPs, machine card and past fixes (cited by FloorVox)
 ├── eval/                 # Evaluation harness and measured results
 ├── tests/                # Unit and integration tests
 ├── deploy/               # Deployment scripts

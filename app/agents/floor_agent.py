@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 from google.adk.agents import Agent
@@ -24,11 +26,15 @@ class FloorAgentFactory:
     NAME = "floor_agent"
 
     def __init__(
-        self, settings: Settings, tools: list | None = None, prompts: PromptLibrary | None = None
+        self,
+        settings: Settings,
+        tools: list | None = None,
+        prompts: PromptLibrary | None = None,
+        monitor: ToolCallMonitor | None = None,
     ) -> None:
         self._settings = settings
         self._tools = tools or []
-        self._monitor = ToolCallMonitor()
+        self._monitor = monitor or ToolCallMonitor()
         self._prompts = prompts or PromptLibrary()
 
     def build(self) -> Agent:

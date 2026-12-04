@@ -13,6 +13,7 @@ from app.agents.floor_agent import FloorAgentFactory
 from app.api.actions import ActionsController
 from app.api.health import HealthController
 from app.api.incidents import IncidentsController
+from app.api.knowledge import KnowledgeController
 from app.api.plant_rules import PlantRulesController
 from app.api.voice import MetricsController, VoiceController
 from app.core.config import Settings
@@ -23,8 +24,19 @@ from app.incidents.desk import IncidentDesk
 from app.incidents.erp_mirror import NonConformanceMirror
 from app.incidents.factory import IncidentRepositoryFactory
 from app.incidents.repository import IncidentRepository
+from app.knowledge.corpus import KnowledgeCorpus
+from app.knowledge.diagnosis import (
+    CauseRanker,
+    DiagnosisService,
+    GeminiCauseRanker,
+    UnavailableCauseRanker,
+)
+from app.knowledge.factory import KnowledgeSearchFactory
+from app.knowledge.log import KnowledgeLog
 from app.policy.consent import ConsentTracker
 from app.policy.engine import PolicyEngine
+from app.tools.knowledge_toolkit import KnowledgeToolkit
+from app.tools.monitor import ToolCallMonitor
 from app.tools.plant_toolkit import PlantToolkit
 from app.voice.latency import LatencyRecorder
 from app.voice.live_config import LiveRunConfigFactory
@@ -45,6 +57,7 @@ class FloorVoxApplication:
         erp: ErpGateway | None = None,
         ledger: ActionLedger | None = None,
         incident_repository: IncidentRepository | None = None,
+        cause_ranker: CauseRanker | None = None,
     ) -> None:
         self._settings = settings
         LoggingConfigurator(settings).configure()
@@ -62,9 +75,28 @@ class FloorVoxApplication:
             incidents=self.incidents,
         )
         toolkit = PlantToolkit(self.desk, self.erp, consent, self.incidents)
+        corpus = KnowledgeCorpus.from_folder()
+        self.knowledge = KnowledgeSearchFactory(settings, corpus).build()
+        self.knowledge_log = KnowledgeLog()
+        knowledge_tools = KnowledgeToolkit(
+            self.knowledge,
+            DiagnosisService(
+                self.knowledge,
+                corpus,
+                self.incidents,
+                cause_ranker or self._cause_ranker(settings),
+            ),
+            self.incidents,
+            self.knowledge_log,
+        )
         recorder = LatencyRecorder()
         runner = live_runner or AdkLiveRunner(
-            FloorAgentFactory(settings, toolkit.tools()).build(), LiveRunConfigFactory(settings)
+            FloorAgentFactory(
+                settings,
+                toolkit.tools() + knowledge_tools.tools(),
+                monitor=ToolCallMonitor(trace_sink=self.desk.add_trace),
+            ).build(),
+            LiveRunConfigFactory(settings),
         )
         self._controllers = [
             HealthController(settings, self.erp),
@@ -73,7 +105,14 @@ class FloorVoxApplication:
             ActionsController(self.desk),
             IncidentsController(self.incidents),
             PlantRulesController(settings.plant_rules),
+            KnowledgeController(self.knowledge_log, self.knowledge),
         ]
+
+    @staticmethod
+    def _cause_ranker(settings: Settings) -> CauseRanker:
+        if settings.google_cloud_project and settings.app_env != "test":
+            return GeminiCauseRanker.from_settings(settings)
+        return UnavailableCauseRanker()
 
     @asynccontextmanager
     async def _lifespan(self, _: FastAPI):
@@ -90,6 +129,7 @@ class FloorVoxApplication:
                     "vad_silence_ms": s.live_vad_silence_ms,
                     "languages": s.live_languages,
                     "erp": type(self.erp).__name__,
+                    "knowledge": self.knowledge.backend,
                 }
             },
         )

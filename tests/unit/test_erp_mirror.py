@@ -171,3 +171,14 @@ async def test_erpnext_updates_the_copy_it_finds_by_subject() -> None:
     ref = await ErpNextGateway(client).record_non_conformance(RECORD, None)
     assert site.sent[0][:2] == ("PUT", "/api/resource/Non Conformance/QA-NC-00003")
     assert ref.name == "QA-NC-00003"
+
+
+async def test_a_cancelled_incident_is_cancelled_in_erpnext_too() -> None:
+    erp = InMemoryErpGateway()
+    desk, incidents, mirror = make(erp)
+    proposal = await desk.propose_rejection("s", "CNC-3", "B-217", 15, "chatter marks")
+    await yes(desk, proposal)
+    await desk.undo(proposal.action.id, "supervisor (voice)")
+    await mirror.drain()
+    (record,) = erp.non_conformances.values()
+    assert record.cancelled and not record.resolved

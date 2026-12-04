@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # pause supervisors make before a correction ("40... nahi, 45"); 500 ms answered that pause in
     # 10 of 10 runs and lost the correction.
     live_vad_silence_ms: int = 800
-    live_vad_end_sensitivity: str = "HIGH" # HIGH ends turns sooner, LOW waits longer
+    live_vad_end_sensitivity: str = "HIGH"  # HIGH ends turns sooner, LOW waits longer
     live_voice: str = ""  # optional prebuilt voice name; empty uses the model default
 
     # ERPNext. Locally from .env; on Cloud Run the key and secret come from Secret Manager.
@@ -40,7 +40,11 @@ class Settings(BaseSettings):
     erpnext_api_secret: SecretStr = SecretStr("")
     erpnext_company: str = ""  # empty = the site's first company
 
-    # Plant rules (ADR 0007). Each plant sets its own; the defaults are the demo plant's.
+    agent_search_location: str = "global"
+    agent_search_data_store: str = "floorvox-knowledge"
+    agent_search_engine: str = ""
+
+    # Plant rules. Each plant sets its own; the defaults are the demo plant's.
     plant_reject_rate_limit: float = Field(0.05, gt=0, lt=1)  # above this, propose a hold
     plant_approval_limit_inr: float = Field(5_000.0, ge=0)  # purchases above need the plant lead
     plant_undo_window_s: int = Field(120, ge=0)  # how long a committed action can be undone

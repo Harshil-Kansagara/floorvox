@@ -158,7 +158,7 @@ async def test_confirmed_trial_tells_the_agent_the_verifiers_decision() -> None:
         tools, consent, await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
     )
     assert passed["incident"]["status"] == "closed"
-    assert "Offer to release" in passed["message"]
+    assert "nothing to release" in passed["message"]  # no hold in this story
 
 
 async def test_trial_is_not_recorded_without_a_yes() -> None:
@@ -241,3 +241,13 @@ async def test_several_open_incidents_mean_asking() -> None:
         )
     unclear = await tools.report_trial_result(10, 0, CTX)
     assert unclear == {"ok": False, "message": "Open incidents on CNC-3, CNC-5. Ask which machine."}
+
+
+async def test_closing_offers_a_release_only_when_something_was_held() -> None:
+    tools, consent, _ = make_with_incidents()
+    await reject_45(tools, consent)  # no hold this time
+    proposal = await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    await say_yes(tools, consent, proposal)
+    proposal = await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
+    closed = await say_yes(tools, consent, proposal)
+    assert "nothing to release" in closed["message"]

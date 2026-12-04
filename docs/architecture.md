@@ -34,6 +34,7 @@ and a knowledge agent on Agent Runtime that is also published in the Gemini Ente
 | Voice | `app/voice` | `VoiceSession`, `AdkLiveRunner`, `LiveRunConfigFactory`, `TurnTimer`, `LatencyRecorder` | Bridge browser and agent, turn-taking, latency |
 | Actions | `app/actions` | `ActionDesk`, `ActionLedger` → `FirestoreActionLedger`, `InMemoryActionLedger`; `ActionEvents` | Propose, confirm, discard, undo, approve; the action log |
 | Incidents | `app/incidents` | `IncidentDesk`, `OutcomeVerifier`, `NonConformanceMirror`, `IncidentRepository` → `FirestoreIncidentRepository`, `InMemoryIncidentRepository` | Incident lifecycle driven by confirmed actions; code, not the model, decides close or reopen |
+| Knowledge | `app/knowledge` | `KnowledgeCorpus`, `KnowledgeSearch` → `AgentSearchKnowledgeSearch`, `InMemoryKnowledgeSearch`, `DiagnosisService`, `LearnedFixes`, `CauseRanker` → `GeminiCauseRanker` | Answers and diagnoses only from cited plant documents; safety steps quoted from the SOP |
 | Policy | `app/policy` | `PolicyEngine`, `PlantRules`, `ConsentTracker` | Deterministic plant rules and the check for a spoken yes |
 | Tools | `app/tools` | `PlantToolkit` | ADK function tools the floor agent calls; thin wrappers over `ActionDesk` |
 | ERP | `app/erp` | `ErpGateway` (abstract) → `ErpNextGateway`, `InMemoryErpGateway`; `ErpGatewayFactory` | Stock, purchasing and machine status in the plant's ERP |

@@ -303,7 +303,9 @@ class ErpNextGateway(ErpGateway):
         values = {
             "subject": record.subject,
             "procedure": QUALITY_PROCEDURE,
-            "status": "Resolved" if record.resolved else "Open",
+            "status": "Cancelled"
+            if record.cancelled
+            else ("Resolved" if record.resolved else "Open"),
             "details": record.details,
             "corrective_action": record.corrective_action,
         }
