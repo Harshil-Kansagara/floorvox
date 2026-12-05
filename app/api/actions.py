@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+
 from fastapi import APIRouter, HTTPException
 
 from app.actions.desk import ActionDesk, ActionError
@@ -5,9 +9,12 @@ from app.models.actions import Action, ActionDecision
 
 class ActionsController:
     """GET /api/actions and POST /api/actions/{id}/{confirm|discard|undo|approve|reject}."""
-    
-    def __init__(self, desk: ActionDesk) -> None:
+
+    def __init__(
+        self, desk: ActionDesk, settle: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
         self._desk = desk
+        self._settle = settle
         self.router = APIRouter(prefix="/api/actions", tags=["actions"])
         self.router.add_api_route("", self.recent, methods=["GET"])
         for name in ("confirm", "discard", "undo", "approve", "reject"):
@@ -39,10 +46,12 @@ class ActionsController:
     @staticmethod
     def _by(decision: ActionDecision | None, default: str = "supervisor (tap)") -> str:
         return decision.by if decision and decision.by else default
-    
-    @staticmethod
-    async def _apply(operation) -> Action:
+
+    async def _apply(self, operation) -> Action:
         try:
-            return await operation
+            action = await operation
         except ActionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if self._settle:
+            await self._settle()
+        return action

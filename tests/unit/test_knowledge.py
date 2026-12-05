@@ -1,5 +1,6 @@
 """Plant knowledge: corpus, search backends, cited diagnosis and the agent tools."""
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -228,7 +229,8 @@ async def test_tools_answer_with_sources_and_log_for_the_console() -> None:
         "why": "because",
         "sources": ["SOP-QA-07 §7"],
     }
-    assert any(s["cite"] == "SOP-MT-02 §2" for s in suggestion["safety_steps"])
+    assert any(s["cite"] == "SOP-MT-02 §2" for s in suggestion["screen_card"]["steps"])
+    assert "safety_steps" not in suggestion  # read aloud when a fix is agreed
     kinds = [e.kind for e in log.recent()]
     assert kinds == ["diagnosis", "lookup"]  # newest first
 
@@ -294,3 +296,98 @@ async def test_a_slow_model_answer_gives_the_sources_instead_of_waiting(monkeypa
         InMemoryKnowledgeSearch(CORPUS), CORPUS, incidents, ranker
     ).diagnose("CNC-3")
     assert result.causes == [] and result.sources and "did not answer" in result.note
+
+
+async def test_warm_up_runs_one_search_and_never_raises() -> None:
+    client = FakeSearchClient(["sop-mt-02-s2"])
+    search = AgentSearchKnowledgeSearch(CORPUS, client, "serving")
+    await search.warm_up()
+    assert len(client.requests) == 1
+
+    class Broken:
+        async def search(self, request):
+            raise ConnectionError("no network")
+
+    await AgentSearchKnowledgeSearch(CORPUS, Broken(), "serving").warm_up()  # no exception
+    await InMemoryKnowledgeSearch(CORPUS).warm_up()
+
+
+async def test_lockout_is_read_once_per_incident_when_a_fix_is_agreed() -> None:
+    from types import SimpleNamespace
+
+    from app.knowledge.safety import SafetyBriefing
+    from app.policy.consent import ConsentTracker
+    from app.tools.plant_toolkit import PlantToolkit
+
+    incidents = await reopened_incident()  # one fix already failed
+    search = InMemoryKnowledgeSearch(CORPUS)
+    safety = SafetyBriefing(CORPUS, incidents)
+    ranker = FakeRanker([cause("spindle bearing play", "SOP-QA-07 §7")])
+    knowledge = KnowledgeToolkit(
+        search,
+        DiagnosisService(search, CORPUS, incidents, ranker),
+        incidents,
+        KnowledgeLog(),
+        safety=safety,
+    )
+    diagnosis = await knowledge.suggest_causes()
+    assert diagnosis["screen_card"]["read_aloud"] is False and "say_for_safety" not in diagnosis
+
+    consent, ctx = ConsentTracker(), SimpleNamespace(session=SimpleNamespace(id="s1"))
+    from app.actions.desk import ActionDesk
+    from app.actions.events import ActionEvents
+    from app.actions.ledger import InMemoryActionLedger
+
+    desk = ActionDesk(
+        InMemoryErpGateway(),
+        InMemoryActionLedger(),
+        PolicyEngine(),
+        ActionEvents(),
+        incidents=incidents,
+    )
+    tools = PlantToolkit(desk, InMemoryErpGateway(), consent, incidents, safety.before_work)
+
+    async def agree(fix: str) -> dict:
+        proposal = await tools.propose_fix(fix, 10, 0, ctx, machine="CNC-3")
+        consent.agent_spoke("s1")
+        await asyncio.sleep(0.01)
+        consent.heard("s1", "haan")
+        return await tools.confirm_action(proposal["action_id"], ctx)
+
+    first = await agree("replace spindle bearing")
+    assert [s["cite"] for s in first["safety_steps"]] == ["SOP-MT-02 §2", "SOP-MT-02 §3"]
+    assert "read every safety_steps entry aloud now" in first["message"]
+    assert first["screen_card"]["read_aloud"] is True
+
+    second = await agree("check coolant")  # same incident: named, not read
+    assert second["safety_steps"] == []
+    assert second["say_for_safety"] == "Lockout SOP-MT-02 follow karein, steps screen par hain."
+
+    again = await knowledge.suggest_causes()
+    assert again["say_for_safety"].startswith("Lockout SOP-MT-02")
+
+    asked = await knowledge.lookup_sop("lockout steps before working on the machine")
+    assert asked["screen_card"]["read_aloud"] is True  # asked directly: read in full
+
+    new_job = await reopened_incident()  # a new incident is a new job
+    fresh = SafetyBriefing(CORPUS, new_job)
+    incident = await new_job.open_for_machine("CNC-3")
+    assert (await fresh.before_work(incident.id))["safety_steps"]
+
+
+async def test_lockout_read_on_request_counts_for_the_open_incident() -> None:
+    from app.knowledge.safety import SafetyBriefing
+
+    incidents = await reopened_incident()
+    search = InMemoryKnowledgeSearch(CORPUS)
+    tools = KnowledgeToolkit(
+        search,
+        DiagnosisService(search, CORPUS, incidents, FakeRanker([])),
+        incidents,
+        KnowledgeLog(),
+    )
+    asked = await tools.lookup_sop("lockout steps before working on the machine")
+    read = {s["cite"] for s in asked["screen_card"]["steps"]}
+    incident = await incidents.open_for_machine("CNC-3")
+    briefing = await SafetyBriefing(CORPUS, incidents).before_work(incident.id)
+    assert not {s["cite"] for s in briefing["safety_steps"]} & read  # not read twice

@@ -1,9 +1,9 @@
-"""Voice WebSocket and latency metrics endpoints."""
-
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
+from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
@@ -27,17 +27,24 @@ class VoiceController:
         recorder: LatencyRecorder,
         consent: ConsentTracker,
         events: ActionEvents,
+        on_open: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._runner = runner
         self._recorder = recorder
         self._consent = consent
         self._events = events
+        self._on_open = on_open
+        self._background: set[asyncio.Task] = set()
         self.router = APIRouter(tags=["voice"])
         self.router.add_api_websocket_route("/ws/voice", self.voice)
 
     async def voice(self, websocket: WebSocket) -> None:
         await websocket.accept()
         logger.info("Voice session opened")
+        if self._on_open:
+            task = asyncio.create_task(self._on_open())
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
         try:
             await VoiceSession(
                 websocket, self._runner, self._recorder, self._consent, self._events

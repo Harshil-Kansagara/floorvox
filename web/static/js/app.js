@@ -77,7 +77,7 @@ class Conversation {
         at: t.at,
         who: t.who,
         text: t.text.textContent,
-        reply_s: t.chip.classList.contains("hidden") ? undefined : t.chip.textContent,
+        reply_s: t.chip && !t.chip.classList.contains("hidden") ? t.chip.textContent : undefined,
       }));
   }
 
@@ -138,6 +138,31 @@ class Conversation {
     line.className = "self-center rounded bg-surface-container px-2 py-1 text-label-sm text-on-surface-variant";
     line.textContent = text;
     this.container.append(line);
+    this.scroll();
+  }
+
+  safetyCard(card) {
+    // Safety steps from the plant's SOPs, in full. Read aloud the first time in an incident;
+    // after that FloorVox only names them and this card carries the text.
+    this.empty.classList.add("hidden");
+    const wrap = document.createElement("div");
+    wrap.className = "w-full rounded-xl border-2 border-error bg-error-container p-space-md text-on-error-container shadow-sm";
+    const head = document.createElement("div");
+    head.className = "mb-2 flex items-center gap-2 text-label-sm uppercase";
+    head.innerHTML = '<span class="material-symbols-outlined text-[18px]">health_and_safety</span>';
+    head.append(card.title || "Safety steps", card.read_aloud ? "" : " · on screen");
+    wrap.append(head);
+    for (const step of card.steps || []) {
+      const title = document.createElement("p");
+      title.className = "mt-2 font-semibold";
+      title.textContent = `${step.cite} · ${step.heading}`;
+      const text = document.createElement("p");
+      text.className = "whitespace-pre-line text-body-md";
+      text.textContent = step.text;
+      wrap.append(title, text);
+    }
+    this.container.append(wrap);
+    this.turns.push({ at: new Date().toISOString(), who: "screen", text: { textContent: `[safety card] ${(card.steps || []).map((s) => s.cite).join(", ")}` }, wrap });
     this.scroll();
   }
 
@@ -221,6 +246,7 @@ class FloorVoxApp {
       this.conversation.closeTurn(); // the card sits after the reply that proposed it
       this.cards.show(action);
     });
+    on("safety", ({ card }) => this.conversation.safetyCard(card));
     on("heard", ({ text, final }) => this.conversation.add("heard", text, final));
     on("said", ({ text, final }) => this.conversation.add("said", text, final));
     on("latency", ({ ms }) => {

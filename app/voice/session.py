@@ -5,8 +5,8 @@ import contextlib
 import json
 import logging
 import time
-from collections.abc import Callable
 import uuid
+from collections.abc import Callable
 
 from fastapi import WebSocket
 from google.adk.agents import LiveRequestQueue
@@ -48,6 +48,7 @@ class VoiceSession:
         self._energy = EnergyEndTracker()
         self._turn = TurnTimer()
         self._replying = False
+        self._notified: set[tuple] = set()
 
     async def run(self) -> None:
         queue = LiveRequestQueue()
@@ -135,6 +136,10 @@ class VoiceSession:
                 await self._on_reply_audio(blob.data)
         if event.output_transcription and event.output_transcription.text:
             await self._send_transcript("said", event.output_transcription)
+        for response in event.get_function_responses():
+            card = (response.response or {}).get("screen_card")
+            if card:  # safety steps for the screen, shown in full even when only named aloud
+                await self._ws.send_json({"type": "safety", "card": card})
         if event.interrupted:
             self._turn.reset()
             self._replying = False
@@ -181,9 +186,18 @@ class VoiceSession:
             if notice:
                 queue.send_content(types.Content(role="user", parts=[types.Part(text=notice)]))
 
-    @staticmethod
-    def _notice_for_agent(action: Action) -> str | None:
-        """Tells the agent about decisions it did not make itself (screen taps, plant lead)."""
+    def _notice_for_agent(self, action: Action) -> str | None:
+        """Tells the agent about decisions it did not make itself (screen taps, plant lead) and
+        about background work it started (an undo). Each change is told once."""
+        key = (action.id, action.status.value, action.details.get("undo"))
+        if key in self._notified:
+            return None
+        self._notified.add(key)
+        undo = action.details.get("undo")
+        if undo == "done" and action.status == ActionStatus.UNDONE:
+            return f"[FloorVox] Undo finished: {action.title} was undone in the ERP."
+        if undo == "failed":
+            return f"[FloorVox] Undo failed, nothing changed: {action.error or action.title}."
         by = action.decided_by or ""
         if "(voice)" in by and "approved" not in by and "rejected by" not in by:
             return None

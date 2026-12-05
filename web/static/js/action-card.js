@@ -24,6 +24,7 @@ const BANNERS = {
   committed: ["bg-tertiary-container text-tertiary-fixed", "check_circle", "Done in ERP", "Committed"],
   discarded: ["bg-surface-container-high text-primary", "close", "Cancelled · nothing changed", "Nahi"],
   rejected: ["bg-surface-container-high text-primary", "block", "Plant lead did not approve", "Not approved"],
+  undoing: ["bg-surface-container-high text-primary", "hourglass_top", "Undoing in ERP…", "Undoing"],
   undone: ["bg-surface-container-high text-primary", "undo", "Undone in ERP", "Undone"],
   failed: ["bg-error text-on-error", "error", "ERP refused · nothing changed", "Failed"],
 };
@@ -82,6 +83,7 @@ export class ActionCards {
     let [bannerClass, icon, label, chip] = BANNERS[a.status] ?? BANNERS.proposed;
     // Fixes and trial results are FloorVox records (Firestore and the incident), not ERP documents.
     if (FLOORVOX_ONLY.has(a.kind)) label = { committed: "Recorded in FloorVox", undone: "Undone" }[a.status] ?? label;
+    if (a.status === "committed" && a.details?.undo === "failed") label = "Undo failed · still done in ERP";
     const fields = [];
     if (a.machine) fields.push(["Machine station", a.machine, ""]);
     if (a.batch) fields.push(["Target batch", a.batch, a.item_code ?? ""]);

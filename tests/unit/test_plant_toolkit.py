@@ -8,6 +8,7 @@ from app.actions.ledger import InMemoryActionLedger
 from app.erp.memory import InMemoryErpGateway
 from app.incidents.desk import IncidentDesk
 from app.incidents.repository import InMemoryIncidentRepository
+from app.models.erp import MachineStatus
 from app.policy.consent import ConsentTracker
 from app.policy.engine import PolicyEngine
 from app.tools.plant_toolkit import PlantToolkit
@@ -251,3 +252,97 @@ async def test_closing_offers_a_release_only_when_something_was_held() -> None:
     proposal = await tools.report_trial_result(10, 0, CTX, machine="CNC-3")
     closed = await say_yes(tools, consent, proposal)
     assert "nothing to release" in closed["message"]
+
+
+async def test_one_yes_per_action_from_rejection_to_release() -> None:
+    tools, consent, erp = make_with_incidents()
+    rejected = await say_yes(
+        tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+    )
+    hold = rejected["next_proposal"]  # drafted at once: no "hold karun?" question first
+    assert hold["read_back"].startswith("Hold") and "reject rate" in rejected["message"]
+    assert await erp.machine_status("CNC-3") == MachineStatus.PRODUCTION  # still only a draft
+
+    held = await say_yes(tools, consent, hold)
+    assert held["status"] == "committed" and "next_proposal" not in held
+    await say_yes(
+        tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    )
+    closed = await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    release = closed["next_proposal"]
+    assert release["read_back"].startswith("Release batch B-217 (255 pieces")
+    assert "incident is closed" in closed["message"]
+    await say_yes(tools, consent, release)
+    assert await erp.batch_qty("B-217", "finished") == 255
+
+
+async def test_no_follow_up_below_the_limit_or_without_a_hold() -> None:
+    tools, consent, _ = make_with_incidents()
+    small = await say_yes(
+        tools, consent, await tools.report_rejection("CNC-3", "B-217", 5, "burr", CTX)
+    )
+    assert "next_proposal" not in small  # 5 of 300 is under the hold limit
+    await say_yes(
+        tools, consent, await tools.propose_fix("deburr tool", 10, 0, CTX, machine="CNC-3")
+    )
+    closed = await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    assert "next_proposal" not in closed and "nothing to release" in closed["message"]
+
+
+async def test_undoing_the_trial_result_withdraws_the_drafted_release() -> None:
+    tools, consent, erp = make_with_incidents()
+    hold = (
+        await say_yes(
+            tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+        )
+    )["next_proposal"]
+    await say_yes(tools, consent, hold)
+    await say_yes(
+        tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    )
+    closed = await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    release_id = closed["next_proposal"]["action_id"]
+
+    await tools.undo_action(closed["action_id"], CTX)
+    await tools._desk.drain()
+    release = await tools._desk.get(release_id)
+    assert release.status.value == "discarded"  # no release while the fix is unproven
+    assert await erp.batch_qty("B-217", "quarantine") == 255
+
+    again = await tools.propose_fix("Replace bearing", 10, 0, CTX, machine="CNC-3")
+    assert not again["ok"] and "waiting for its trial result" in again["message"]
+    closed = await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    assert closed["next_proposal"]["action_id"] != release_id  # a fresh draft
+
+
+async def test_a_release_cannot_be_confirmed_once_the_incident_reopened() -> None:
+    import pytest
+
+    from app.actions.desk import ActionError
+
+    tools, consent, _ = make_with_incidents()
+    hold = (
+        await say_yes(
+            tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+        )
+    )["next_proposal"]
+    await say_yes(tools, consent, hold)
+    await say_yes(
+        tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
+    )
+    closed = await say_yes(tools, consent, await tools.report_trial_result(10, 0, CTX))
+    incident = await tools._incidents.get(closed["incident"]["id"])
+    incident.status = incident.status.__class__.REOPENED
+    await tools._incidents._repo.save(incident)
+    with pytest.raises(ActionError, match="no longer closed"):
+        await tools._desk.confirm(closed["next_proposal"]["action_id"], "supervisor (tap)", "tap")
+
+
+async def test_an_unclear_yes_returns_the_read_back_to_repeat() -> None:
+    tools, consent, _ = make_with_incidents()
+    proposal = await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+    consent.agent_spoke("s1")
+    consent.heard("s1", "this piece")
+    reply = await tools.confirm_action(proposal["action_id"], CTX)
+    assert not reply["ok"] and reply["read_back"] == proposal["read_back"]
+    assert "Read back read_back again" in reply["message"]

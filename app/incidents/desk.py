@@ -38,6 +38,13 @@ class IncidentDesk:
         self._now = clock
         self._mirror = mirror
 
+    async def settle(self) -> None:
+        """Waits until the ERP copies of all incident changes are written. Used by requests
+        that end right after a decision (console clicks): on Cloud Run the CPU may be
+        throttled once the response is sent, so background work would stall."""
+        if self._mirror:
+            await self._mirror.drain()
+
     # Reads used by the agent's tools and the console
 
     async def open_for_machine(self, machine: str) -> Incident | None:
@@ -75,6 +82,20 @@ class IncidentDesk:
         ):
             return await self._advance(incident, IncidentStatus.INVESTIGATING, note, "FloorVox")
         return incident
+
+    async def safety_already_read(self, incident_id: str, passage_ids: list[str]) -> set[str]:
+        """Which of these safety passages were already read aloud in this incident. The rest
+        are recorded as read now: they are read word for word once per incident (a new
+        incident is a new job, so its steps are read again)."""
+        incident = await self._repo.get(incident_id)
+        if incident is None:
+            return set()
+        already = {p for p in passage_ids if p in incident.safety_read}
+        new = [p for p in passage_ids if p not in incident.safety_read]
+        if new:
+            incident.safety_read.extend(new)
+            await self._repo.save(incident)
+        return already
 
     # Reacting to the supervisor's decisions
 

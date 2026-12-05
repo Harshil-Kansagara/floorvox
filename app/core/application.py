@@ -1,3 +1,5 @@
+"""Builds the FastAPI application: one place that wires controllers, static web and lifecycle."""
+
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -34,6 +36,7 @@ from app.knowledge.diagnosis import (
 )
 from app.knowledge.factory import KnowledgeSearchFactory
 from app.knowledge.log import KnowledgeLog
+from app.knowledge.safety import SafetyBriefing
 from app.policy.consent import ConsentTracker
 from app.policy.engine import PolicyEngine
 from app.tools.knowledge_toolkit import KnowledgeToolkit
@@ -75,8 +78,11 @@ class FloorVoxApplication:
             events,
             incidents=self.incidents,
         )
-        toolkit = PlantToolkit(self.desk, self.erp, consent, self.incidents)
         corpus = KnowledgeCorpus.from_folder()
+        safety = SafetyBriefing(corpus, self.incidents)
+        toolkit = PlantToolkit(
+            self.desk, self.erp, consent, self.incidents, before_work=safety.before_work
+        )
         self.knowledge = KnowledgeSearchFactory(settings, corpus).build()
         self.knowledge_log = KnowledgeLog()
         knowledge_tools = KnowledgeToolkit(
@@ -89,6 +95,7 @@ class FloorVoxApplication:
             ),
             self.incidents,
             self.knowledge_log,
+            safety=safety,
         )
         recorder = LatencyRecorder()
         runner = live_runner or AdkLiveRunner(
@@ -101,9 +108,9 @@ class FloorVoxApplication:
         )
         self._controllers = [
             HealthController(settings, self.erp),
-            VoiceController(runner, recorder, consent, events),
+            VoiceController(runner, recorder, consent, events, on_open=self.knowledge.warm_up),
             MetricsController(recorder),
-            ActionsController(self.desk),
+            ActionsController(self.desk, settle=self.incidents.settle),
             IncidentsController(self.incidents),
             PlantRulesController(settings.plant_rules),
             KnowledgeController(self.knowledge_log, self.knowledge),

@@ -60,8 +60,8 @@ flowchart LR
 **Design principles**
 
 - **Gemini reasons, code computes.** Numbers, rules and writes are deterministic Python.
-- **Human in the loop.** Every write is proposed, read back, confirmed and undoable.
-- **Safety by construction.** No connection to real equipment; safety steps come only from SOP text.
+- **Human in the loop.** Every write is proposed, read back, confirmed and undoable. One yes per action: when the plant's rules call for a follow-up (a hold after a high reject rate, a release after a fix passes), FloorVox drafts it straight away and reads it back once. A voice undo finishes in the background and FloorVox says when it is done.
+- **Safety by construction.** No connection to real equipment; safety steps come only from SOP text. They are read word for word the first time in an incident; after that FloorVox names them in one line and the screen shows them in full.
 - **Works without IoT.** Voice and records are the primary data; machine data is optional.
 
 See [docs/architecture.md](docs/architecture.md) and the [architecture decision records](docs/adr).

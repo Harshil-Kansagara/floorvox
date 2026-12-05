@@ -65,6 +65,7 @@ class ActionDesk:
         self._events = events
         self._now = clock
         self._incidents = incidents
+        self._background: set[asyncio.Task] = set()
 
     # Proposals
     
@@ -116,10 +117,19 @@ class ActionDesk:
             erp_refs=[draft],
             trace=trace,
         )
+        if check.suggest_hold:
+            total = sum(quantities.values())
+            # Read by the confirm step, which drafts the hold straight away (one yes per action).
+            action.details = {
+                "suggest_hold": True,
+                "hold_reason": f"reject rate {quantity / total:.0%} on {machine}: {reason}",
+            }
         await self._store(action)
         message = action.read_back
         if check.suggest_hold:
-            message += " After this is confirmed, propose holding the batch and the machine."
+            message += (
+                " After this is confirmed, FloorVox drafts the hold of the batch and machine."
+            )
         return ProposalResult(ok=True, message=message, action=action)
     
     async def propose_hold(
@@ -241,6 +251,14 @@ class ActionDesk:
         incident = await self._open_incident(machine)
         if incident is None:
             return ProposalResult(ok=False, message=f"There is no open incident on {machine}.")
+        waiting = next((f for f in reversed(incident.fixes) if f.result is None), None)
+        if waiting and waiting.description.strip().lower() == fix.strip().lower():
+            # After an undone trial result the agreed fix is still waiting for its trial.
+            return ProposalResult(
+                ok=False,
+                message=f"{waiting.id} ({waiting.description}) is already agreed and waiting "
+                "for its trial result. Ask for the trial result; do not propose it again.",
+            )
         if trial_pieces <= 0 or allowed_defects < 0 or allowed_defects >= trial_pieces:
             return ProposalResult(
                 ok=False, message="Trial pieces must be above zero and allowed defects fewer."
@@ -374,6 +392,7 @@ class ActionDesk:
     
     async def confirm(self, action_id: str, decided_by: str, consent: str) -> Action:
         action = await self._require(action_id, ActionStatus.PROPOSED)
+        await self._check_release_still_allowed(action)
         action.decided_at, action.decided_by, action.consent = self._now(), decided_by, consent
         if action.requires_approval:
             action.status = ActionStatus.NEEDS_APPROVAL
@@ -403,9 +422,46 @@ class ActionDesk:
         return action
 
     async def undo(self, action_id: str, decided_by: str) -> Action:
+        """Undoes and waits for the ERP (console). Voice uses start_undo instead."""
+        action = await self._undoable(action_id)
+        return await self._reverse(action, decided_by)
+
+    async def start_undo(self, action_id: str, decided_by: str) -> Action:
+        """Voice undo: marks the action UNDOING and returns at once, so the supervisor is not
+        left in silence while ERPNext cancels (5.8 s in a live run, 17.5 s in another). The
+        card and the agent are told when it finishes, or why it failed."""
+        action = await self._undoable(action_id)
+        action.status = ActionStatus.UNDOING
+        action.details = {**action.details, "undo": "running"}
+        await self._save_and_publish(action)
+        task = asyncio.create_task(self._finish_undo(action.model_copy(deep=True), decided_by))
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+        return action
+
+    async def drain(self) -> None:
+        """Waits for background undos (tests, shutdown)."""
+        while self._background:
+            await asyncio.gather(*list(self._background), return_exceptions=True)
+
+    async def _finish_undo(self, action: Action, decided_by: str) -> None:
+        action.status = ActionStatus.COMMITTED  # the state _reverse undoes
+        try:
+            await self._reverse(action, decided_by, details={**action.details, "undo": "done"})
+        except ActionError as exc:
+            action.status, action.error = ActionStatus.COMMITTED, str(exc)
+            action.details = {**action.details, "undo": "failed"}
+            await self._save_and_publish(action)  # still committed: the incident is unchanged
+
+    async def _undoable(self, action_id: str) -> Action:
         action = await self._require(action_id, ActionStatus.COMMITTED)
         if action.undo_until and self._now() > action.undo_until:
             raise ActionError("The undo window for this action is over.")
+        return action
+
+    async def _reverse(
+        self, action: Action, decided_by: str, details: dict | None = None
+    ) -> Action:
         try:
             for ref in reversed(action.erp_refs):
                 if ref.docstatus == DocStatus.SUBMITTED:
@@ -426,9 +482,40 @@ class ActionDesk:
         ]
         action.status = ActionStatus.UNDONE
         action.decided_by = f"{action.decided_by}; undone by {decided_by}"
+        if details is not None:
+            action.details = details
         await self._store(action)
+        if action.kind == ActionKind.VERIFICATION and action.incident_id:
+            await self._discard_releases(action.incident_id, decided_by)
         return action
-    
+
+    async def _discard_releases(self, incident_id: str, decided_by: str) -> None:
+        """An undone trial result reopens the question of whether the fix worked, so a
+        release drafted on the strength of it is withdrawn."""
+        for open_action in await self._ledger.recent(50):
+            if (
+                open_action.kind == ActionKind.RELEASE
+                and open_action.incident_id == incident_id
+                and open_action.status == ActionStatus.PROPOSED
+            ):
+                await self.discard(
+                    open_action.id, f"FloorVox (trial result undone by {decided_by})"
+                )
+
+    async def _check_release_still_allowed(self, action: Action) -> None:
+        if action.kind != ActionKind.RELEASE or not (self._incidents and action.incident_id):
+            return
+        incident = await self._incidents.get(action.incident_id)
+        if incident and incident.status != IncidentStatus.CLOSED:
+            raise ActionError(
+                "The incident is no longer closed, so the batch cannot be released yet."
+            )
+
+    async def _save_and_publish(self, action: Action) -> None:
+        """Saves a state the incident must not react to (undo running or failed)."""
+        await self._ledger.save(action)
+        self._events.publish(action)
+
     # Reads
 
     async def get(self, action_id: str) -> Action | None:

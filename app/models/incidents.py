@@ -77,6 +77,8 @@ class Incident(BaseModel):
     action_ids: list[str] = Field(default_factory=list)
     reopen_count: int = 0
     escalated: bool = False
+    # Safety passages already read aloud in this incident; later they are only named.
+    safety_read: list[str] = Field(default_factory=list)
     # Written only by NonConformanceMirror (ADR 0009); never by IncidentDesk.
     erp_ref: ErpDocRef | None = None  # the Non Conformance in ERPNext
     erp_error: str | None = None  # why the last copy to ERPNext failed, if it did

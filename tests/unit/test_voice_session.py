@@ -143,3 +143,56 @@ def test_proposal_reaches_the_screen_and_tap_is_told_to_the_agent() -> None:
         assert ws.receive_json()["type"] == "session_end"
     assert runner.received and runner.received[0].startswith("[FloorVox]")
     assert "supervisor (tap)" in runner.received[0]
+
+
+def test_background_undo_is_told_to_the_agent_once() -> None:
+    from datetime import UTC, datetime
+
+    from app.models.actions import Action, ActionKind, ActionStatus
+    from app.voice.session import VoiceSession
+
+    session = VoiceSession.__new__(VoiceSession)
+    session._notified = set()
+    action = Action(
+        id="ACT-1",
+        kind=ActionKind.HOLD,
+        status=ActionStatus.UNDONE,
+        title="Hold: batch B-217 and CNC-3",
+        read_back="",
+        proposed_at=datetime.now(UTC),
+        decided_by="supervisor (voice); undone by supervisor (voice)",
+        details={"undo": "done"},
+    )
+    assert "Undo finished" in session._notice_for_agent(action)
+    assert session._notice_for_agent(action) is None  # published again: not repeated
+    failed = action.model_copy(
+        update={
+            "id": "ACT-2",
+            "status": ActionStatus.COMMITTED,
+            "error": "ERP could not undo: locked",
+            "details": {"undo": "failed"},
+        }
+    )
+    assert session._notice_for_agent(failed).startswith("[FloorVox] Undo failed")
+
+
+async def test_safety_card_from_a_tool_reaches_the_screen() -> None:
+    from google.genai import types
+
+    from app.voice.session import VoiceSession
+
+    sent: list[dict] = []
+
+    class Ws:
+        async def send_json(self, payload):
+            sent.append(payload)
+
+    session = VoiceSession.__new__(VoiceSession)
+    session._ws = Ws()
+    card = {"title": "Safety steps", "read_aloud": False, "steps": [{"cite": "SOP-MT-02 §2"}]}
+    reply = types.FunctionResponse(name="suggest_causes", response={"screen_card": card})
+    event = Event(
+        author="floor_agent", content=types.Content(parts=[types.Part(function_response=reply)])
+    )
+    await session._on_event(event)
+    assert sent == [{"type": "safety", "card": card}]

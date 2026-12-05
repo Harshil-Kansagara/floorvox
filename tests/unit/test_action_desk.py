@@ -31,7 +31,8 @@ async def test_rejection_flow_moves_stock_only_after_confirm() -> None:
     desk, erp, _, _ = make()
     result = await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks")
     assert result.ok and "45 pieces rejected" in result.message
-    assert "propose holding" in result.message  # 15% > 5%
+    assert "drafts the hold" in result.message  # 15% > 5%
+    assert result.action.details["suggest_hold"] is True
     assert result.action.erp_refs[0].docstatus == DocStatus.DRAFT
     assert await erp.batch_qty("B-217", "finished") == 300
 
@@ -225,3 +226,40 @@ async def test_a_repeated_proposal_returns_the_open_one_instead_of_a_second_draf
     assert same_fix.action.id == fix.action.id
     different = await desk.propose_fix("s1", "CNC-3", "change insert", 10, 0, "")
     assert different.action.id != fix.action.id
+
+
+async def test_voice_undo_returns_at_once_and_finishes_in_the_background() -> None:
+    desk, erp, incidents = make_with_incidents()
+    hold_first = await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks")
+    await commit(desk, hold_first)
+    hold = await desk.propose_hold("s1", "CNC-3", "B-217", "reject rate 15%")
+    await commit(desk, hold)
+
+    started = await desk.start_undo(hold.action.id, "supervisor (voice)")
+    assert started.status == ActionStatus.UNDOING and started.details["undo"] == "running"
+    await desk.drain()
+
+    done = await desk.get(hold.action.id)
+    assert done.status == ActionStatus.UNDONE and done.details["undo"] == "done"
+    assert await erp.batch_qty("B-217", "quarantine") == 0
+    assert await erp.machine_status("CNC-3") == MachineStatus.PRODUCTION
+
+
+async def test_a_failed_background_undo_leaves_the_action_committed() -> None:
+    desk, erp, incidents = make_with_incidents()
+    rejection = await desk.propose_rejection("s1", "CNC-3", "B-217", 45, "chatter marks")
+    await commit(desk, rejection)
+
+    async def refuse(ref):
+        from app.erp.gateway import ErpError
+
+        raise ErpError("Cannot cancel: linked documents exist")
+
+    erp.cancel = refuse
+    await desk.start_undo(rejection.action.id, "supervisor (voice)")
+    await desk.drain()
+    after = await desk.get(rejection.action.id)
+    assert after.status == ActionStatus.COMMITTED and after.details["undo"] == "failed"
+    assert "linked documents" in after.error
+    incident = await incidents.open_for_machine("CNC-3")
+    assert incident.status.value == "reported"  # the incident never saw the failed undo

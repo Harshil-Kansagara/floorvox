@@ -66,6 +66,7 @@ const STATUS_CHIPS = {
   committed: ["bg-surface-container text-on-tertiary-container", "Committed"],
   discarded: ["bg-surface-container text-on-surface-variant", "Cancelled"],
   rejected: ["bg-surface-container text-on-surface-variant", "Not approved"],
+  undoing: ["bg-surface-container text-on-surface-variant", "Undoing…"],
   undone: ["bg-surface-container text-on-surface-variant", "Undone"],
   failed: ["bg-error-container text-on-error-container", "Failed"],
 };

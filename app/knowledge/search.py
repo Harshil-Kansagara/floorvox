@@ -67,6 +67,9 @@ def _terms(text: str) -> list[str]:
 class KnowledgeSearch(ABC):
     backend: str
 
+    async def warm_up(self) -> None:
+        """Makes the first real search fast; nothing to do for local backends."""
+
     @abstractmethod
     async def search(
         self, query: str, limit: int = 3, kind: PassageKind | None = None
@@ -157,6 +160,14 @@ class AgentSearchKnowledgeSearch(KnowledgeSearch):
                 client_options=ClientOptions(api_endpoint=endpoint)
             ),
         )
+
+    async def warm_up(self) -> None:
+        """Connects and authenticates before the supervisor's first question: the first search
+        of a process took 4.3 s in a live run, later ones about 0.4 s."""
+        try:
+            await self.search("lockout", 1)
+        except Exception:  # a warm-up must never break a session
+            logger.warning("knowledge warm-up failed", exc_info=True)
 
     async def search(
         self, query: str, limit: int = 3, kind: PassageKind | None = None

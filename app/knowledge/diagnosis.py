@@ -118,7 +118,11 @@ class DiagnosisService:
         self._incidents = incidents
         self._ranker = ranker
         self._learned = learned or LearnedFixes(incidents)
-    
+
+    @property
+    def corpus(self) -> KnowledgeCorpus:
+        return self._corpus
+
     async def diagnose(self, machine: str) -> Diagnosis:
         incident = await self._incidents.open_for_machine(machine)
         if incident is None:

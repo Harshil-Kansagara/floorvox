@@ -23,6 +23,7 @@ class ActionStatus(StrEnum):
     COMMITTED = "committed"
     DISCARDED = "discarded"
     REJECTED = "rejected"
+    UNDOING = "undoing"
     UNDONE = "undone"
     FAILED = "failed"
 

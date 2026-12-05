@@ -9,6 +9,7 @@ from app.incidents.desk import IncidentDesk, MachineUnclear
 from app.knowledge.diagnosis import DiagnosisService
 from app.knowledge.learned import LearnedFixes
 from app.knowledge.log import KnowledgeLog
+from app.knowledge.safety import SafetyBriefing
 from app.knowledge.search import KnowledgeSearch
 from app.models.knowledge import KnowledgeEntry, Passage
 
@@ -28,6 +29,7 @@ class KnowledgeToolkit:
         log: KnowledgeLog,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         learned: LearnedFixes | None = None,
+        safety: SafetyBriefing | None = None,
     ) -> None:
         self._search = search
         self._diagnosis = diagnosis
@@ -35,6 +37,7 @@ class KnowledgeToolkit:
         self._log = log
         self._now = clock
         self._learned = learned or LearnedFixes(incidents)
+        self._safety_briefing = safety or SafetyBriefing(diagnosis.corpus, incidents)
 
     def tools(self) -> list:
         return [self.lookup_sop, self.suggest_causes]
@@ -83,12 +86,32 @@ class KnowledgeToolkit:
         )
         if not passages:
             return {"found": False, "message": "No plant document covers this. Say so."}
-        return {
+        reply = {
             "found": True,
             "passages": [_cited(p) for p in passages],
             "instruction": "Answer briefly from these passages and name the source, e.g. "
             "'SOP-QA-07 section 7 મુજબ…'. Read any passage with safety=true word for word.",
         }
+        # Asked directly, safety steps are always read in full; the screen shows them too.
+        if safety := [p for p in passages if p.safety]:
+            reply["screen_card"] = {
+                "title": "Safety steps",
+                "read_aloud": True,
+                "steps": [{"cite": p.id, "heading": p.heading, "text": p.text} for p in safety],
+            }
+            await self._note_safety_read([p.id for p in safety])
+        return reply
+
+    async def _note_safety_read(self, passage_ids: list[str]) -> None:
+        """Safety steps read on request count as this incident's full reading, so agreeing the
+        fix afterwards only names them instead of reading them a second time."""
+        try:
+            machine = await self._incidents.resolve_machine("")
+        except MachineUnclear:
+            return
+        incident = await self._incidents.open_for_machine(machine) if machine else None
+        if incident:
+            await self._incidents.safety_already_read(incident.id, passage_ids)
 
     async def suggest_causes(self, machine: str = "", defect: str = "") -> dict:
         """Suggests the two most likely causes of the open incident's defect, from the plant's
@@ -105,7 +128,8 @@ class KnowledgeToolkit:
             machine = await self._incidents.resolve_machine(machine)
         except MachineUnclear:
             return await self._general_answer(defect)
-        if await self._incidents.open_for_machine(machine) is None:
+        incident = await self._incidents.open_for_machine(machine)
+        if incident is None:
             return await self._general_answer(defect, machine)
         started = time.perf_counter()
         result = await self._diagnosis.diagnose(machine)
@@ -137,15 +161,21 @@ class KnowledgeToolkit:
                 }
                 for i, c in enumerate(result.causes)
             ],
-            "safety_steps": [{"cite": p.id, "text": p.text} for p in result.safety_steps],
         }
+        reply.update(await self._safety(incident.id, result.safety_steps))
+        reply.pop("safety_steps", None)  # read when the fix is agreed, not with the causes
         if result.note:
             reply["message"] = result.note
         if not result.causes and result.sources:
             reply["closest_sources"] = [_cited(p) for p in result.sources]
         reply["instruction"] = (
             "Say each cause with its confidence and its source. Offer the first as the next fix "
-            "(propose_fix once the supervisor agrees). Before anyone works inside the machine, "
-            "read the safety_steps word for word, in English, exactly as given."
+            "(propose_fix once the supervisor agrees). Do not read safety steps now: the screen "
+            "shows them, and they are read aloud when a fix is agreed. If say_for_safety is "
+            "given, say that one line (in Gujarati if the supervisor speaks Gujarati: 'steps "
+            "screen પર છે'). Never read screen_card aloud."
         )
         return reply
+
+    async def _safety(self, incident_id: str, steps: list[Passage]) -> dict:
+        return await self._safety_briefing.with_diagnosis(incident_id, steps)

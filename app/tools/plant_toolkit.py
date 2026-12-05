@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 
 from google.adk.tools import ToolContext
 
@@ -6,7 +7,7 @@ from app.actions.desk import ActionDesk, ActionError
 from app.erp.demo_plant import ITEMS
 from app.erp.gateway import ErpError, ErpGateway
 from app.incidents.desk import IncidentDesk, MachineUnclear
-from app.models.actions import Action, ActionKind
+from app.models.actions import Action, ActionKind, ActionStatus
 from app.models.incidents import IncidentStatus
 from app.policy.consent import ConsentTracker
 
@@ -35,11 +36,13 @@ class PlantToolkit:
         erp: ErpGateway,
         consent: ConsentTracker,
         incidents: IncidentDesk | None = None,
+        before_work: Callable[[str], Awaitable[dict]] | None = None,
     ) -> None:
         self._desk = desk
         self._erp = erp
         self._consent = consent
         self._incidents = incidents
+        self._before_work = before_work
 
     def tools(self) -> list:
         return [
@@ -296,15 +299,19 @@ class PlantToolkit:
         if verdict is not True:
             return {
                 "ok": False,
-                "message": "The supervisor's yes was not heard clearly. Ask them to say haan, "
-                "or tap HAAN on the screen. Nothing was changed.",
+                "message": "The supervisor's yes was not heard clearly. Nothing was changed. "
+                "Read back read_back again, word for word, then ask them to say haan or tap "
+                "HAAN on the screen.",
+                "read_back": action.read_back,
                 "heard": heard,
             }
         try:
             action = await self._desk.confirm(action_id, "supervisor (voice)", heard)
         except ActionError as exc:
             return {"ok": False, "message": str(exc)}
-        return await self._with_incident(self._decision(action), action)
+        reply = await self._with_incident(self._decision(action), action)
+        reply = await self._with_next_step(reply, action, session)
+        return await self._with_safety(reply, action)
 
     async def cancel_action(self, action_id: str, tool_context: ToolContext) -> dict:
         """Cancels a proposed action when the supervisor says no (nahi / ના). The draft is deleted.
@@ -328,13 +335,19 @@ class PlantToolkit:
             action_id: The action_id of the committed action.
         """
         try:
-            action = await self._desk.undo(action_id, "supervisor (voice)")
+            action = await self._desk.start_undo(action_id, "supervisor (voice)")
         except ActionError as exc:
             return {"ok": False, "message": str(exc)}
-        return self._decision(action)
-    
+        return {
+            "ok": True,
+            "action_id": action.id,
+            "status": action.status.value,
+            "message": "Undo started; the ERP is cancelling it now. Say in a few words that it "
+            "is being undone. A [FloorVox] notice will say when it is finished or if it failed.",
+        }
+
     # Helpers
-    
+
     @staticmethod
     def _proposal(ok: bool, message: str, action: Action | None) -> dict:
         if not ok or action is None:
@@ -363,6 +376,67 @@ class PlantToolkit:
                     + (" and escalated to the plant lead." if incident.escalated else ".")
                     + " Ask what to try next."
                 )
+        return reply
+
+    async def _with_safety(self, reply: dict, action: Action) -> dict:
+        """A fix was agreed, so someone is about to work inside the machine: the lockout steps
+        come with the confirmation, read in full the first time in this incident."""
+        if not (
+            self._before_work
+            and action.kind == ActionKind.FIX
+            and action.status == ActionStatus.COMMITTED
+            and action.incident_id
+        ):
+            return reply
+        safety = await self._before_work(action.incident_id)
+        reply.update(safety)
+        if safety.get("safety_steps"):
+            reply["message"] += (
+                " Before the work starts, read every safety_steps entry aloud now, word for "
+                "word, in English, exactly as given. This is the only full reading in this "
+                "incident. Then ask them to report the trial result."
+            )
+        else:
+            reply["message"] += " Say say_for_safety in one line before the work starts."
+        return reply
+
+    async def _with_next_step(self, reply: dict, action: Action, session: str | None) -> dict:
+        """Drafts the follow-up the plant's rules call for, so the supervisor hears its
+        read-back at once and says one yes to it, instead of "hold karun?" then the read-back
+        then a second yes. Rejection above the limit → hold; fix verified on a held batch →
+        release. A follow-up that cannot be drafted is left out; the done action stands."""
+        if action.status != ActionStatus.COMMITTED:
+            return reply
+        result = None
+        why = ""
+        if action.kind == ActionKind.REJECTION and action.details.get("suggest_hold"):
+            result = await self._desk.propose_hold(
+                session, action.machine, action.batch, action.details.get("hold_reason", "")
+            )
+            why = "The reject rate is above the plant's limit, so a hold is drafted."
+        elif (
+            action.kind == ActionKind.VERIFICATION
+            and reply.get("incident", {}).get("status") == IncidentStatus.CLOSED.value
+            and "release" in reply.get("message", "")
+        ):
+            incident = await self._incidents.get(action.incident_id)
+            result = await self._desk.propose_release(
+                session, incident.machine, incident.batch or ""
+            )
+            why = "The fix passed, so the release of the held batch is drafted."
+        if result is None or not result.ok or result.action is None:
+            return reply
+        reply["next_proposal"] = {"ok": True, **_brief(result.action)}
+        done = (
+            "Recorded. The fix met the agreed criteria; the incident is closed."
+            if action.kind == ActionKind.VERIFICATION
+            else reply["message"]
+        )
+        reply["message"] = (
+            f"{done} {why} Say in one sentence why, then read back "
+            "next_proposal.read_back and ask once. Its yes goes to confirm_action with "
+            "next_proposal.action_id."
+        )
         return reply
 
     @staticmethod

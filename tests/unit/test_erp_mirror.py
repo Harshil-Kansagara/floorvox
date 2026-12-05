@@ -182,3 +182,29 @@ async def test_a_cancelled_incident_is_cancelled_in_erpnext_too() -> None:
     await mirror.drain()
     (record,) = erp.non_conformances.values()
     assert record.cancelled and not record.resolved
+
+
+async def test_console_decisions_answer_after_the_erp_copy_is_written() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.core.application import FloorVoxApplication
+    from app.core.config import Settings
+
+    class SlowErp(InMemoryErpGateway):
+        async def record_non_conformance(self, record, existing):
+            import asyncio
+
+            await asyncio.sleep(0.2)
+            return await super().record_non_conformance(record, existing)
+
+    erp = SlowErp()
+    app = FloorVoxApplication(
+        Settings(_env_file=None, app_env="test"),
+        erp=erp,
+        ledger=InMemoryActionLedger(),
+        incident_repository=InMemoryIncidentRepository(),
+    )
+    client = TestClient(app.build())
+    proposal = await app.desk.propose_rejection(None, "CNC-3", "B-217", 45, "chatter marks")
+    assert client.post(f"/api/actions/{proposal.action.id}/confirm").status_code == 200
+    assert len(erp.non_conformances) == 1  # written before the click was answered
