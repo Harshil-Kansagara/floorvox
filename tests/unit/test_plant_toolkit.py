@@ -79,7 +79,7 @@ async def test_plant_overview_lists_what_the_erp_has() -> None:
 async def test_unknown_batch_is_reported_without_a_draft() -> None:
     tools, _, _ = make()
     result = await tools.report_rejection("CNC-3", "B-999", 10, "burr", CTX)
-    assert not result["ok"] and "B-999 does not exist" in result["message"]
+    assert not result["ok"] and "does not match a batch" in result["message"]
 
 
 # Incident tools
@@ -189,7 +189,7 @@ async def test_release_is_refused_until_the_fix_passes() -> None:
     )
     refused = await tools.propose_release(CTX, machine="cnc-3", batch="b-217")
     assert refused == {"ok": False, "message": refused["message"]}
-    assert "only after a fix passes" in refused["message"]
+    assert "only after a fix has passed" in refused["message"]
 
     await say_yes(
         tools, consent, await tools.propose_fix("replace bearing", 10, 0, CTX, machine="CNC-3")
@@ -346,3 +346,55 @@ async def test_an_unclear_yes_returns_the_read_back_to_repeat() -> None:
     reply = await tools.confirm_action(proposal["action_id"], CTX)
     assert not reply["ok"] and reply["read_back"] == proposal["read_back"]
     assert "Read back read_back again" in reply["message"]
+
+
+async def test_a_trial_drafted_for_an_old_fix_is_withdrawn_when_a_new_fix_is_agreed() -> None:
+    """Live run: a trial for "change insert" was confirmed after "spindle bearing" was agreed,
+    and the result was recorded against the wrong fix."""
+    tools, consent, _ = make_with_incidents()
+    hold = (
+        await say_yes(
+            tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+        )
+    )["next_proposal"]
+    await say_yes(tools, consent, hold)
+    await say_yes(
+        tools, consent, await tools.propose_fix("change insert", 10, 0, CTX, machine="CNC-3")
+    )
+    stale = await tools.report_trial_result(10, 0, CTX)
+    await say_yes(
+        tools,
+        consent,
+        await tools.propose_fix("change spindle bearing", 10, 0, CTX, machine="CNC-3"),
+    )
+
+    assert (await tools._desk.get(stale["action_id"])).status.value == "discarded"
+    fresh = await tools.report_trial_result(10, 0, CTX)
+    assert fresh["action_id"] != stale["action_id"]
+    assert "after change spindle bearing" in fresh["read_back"]
+    closed = await say_yes(tools, consent, fresh)
+    incident = await tools._incidents.get(closed["incident"]["id"])
+    assert [f.result is not None for f in incident.fixes] == [False, True]
+
+
+async def test_confirming_a_trial_for_a_superseded_fix_is_refused() -> None:
+    import pytest
+
+    from app.actions.desk import ActionError
+
+    tools, consent, _ = make_with_incidents()
+    hold = (
+        await say_yes(
+            tools, consent, await tools.report_rejection("CNC-3", "B-217", 45, "chatter marks", CTX)
+        )
+    )["next_proposal"]
+    await say_yes(tools, consent, hold)
+    await say_yes(
+        tools, consent, await tools.propose_fix("change insert", 10, 0, CTX, machine="CNC-3")
+    )
+    stale = await tools.report_trial_result(10, 0, CTX)
+    incident = await tools._incidents.open_for_machine("CNC-3")
+    incident.fixes[-1].id = "FX-99"  # another fix became current without the desk knowing
+    await tools._incidents._repo.save(incident)
+    with pytest.raises(ActionError, match="agreed fix is now"):
+        await tools._desk.confirm(stale["action_id"], "supervisor (tap)", "tap")

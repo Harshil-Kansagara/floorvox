@@ -1,30 +1,59 @@
 import { DebugReport } from "./debug-report.js";
+import { registerServiceWorker } from "./pwa.js";
 
 // Action-log console. Live today: voice reply-time metrics. Actions, incidents and the shift
 // summary are filled in as those features land.
 const $ = (id) => document.getElementById(id);
 
-// Demo plant shift pattern; a real plant's pattern would come from its settings.
-const SHIFTS = [
-  { name: "A", start: "06:00", end: "14:30" },
-  { name: "B", start: "14:30", end: "23:00" },
-  { name: "C", start: "23:00", end: "06:00" },
-];
-
-function currentShift(now = new Date()) {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
-  return SHIFTS.find(({ start, end }) => {
-    const s = toMinutes(start);
-    const e = toMinutes(end);
-    return s < e ? minutes >= s && minutes < e : minutes >= s || minutes < e;
-  });
+// The plant's shift pattern lives on the server (app/reports/figures.py).
+async function showShift() {
+  try {
+    const shift = await (await fetch("/api/reports/current-shift")).json();
+    $("shift").textContent = `Shift ${shift.label}`;
+    $("shift-chip").textContent = `Shift ${shift.name}`;
+  } catch {
+    /* keeps the dash */
+  }
 }
 
-function showShift() {
-  const shift = currentShift();
-  $("shift").textContent = `Shift ${shift.name} (${shift.start}–${shift.end})`;
-  $("shift-chip").textContent = `Shift ${shift.name}`;
+async function refreshOutcomes() {
+  try {
+    const o = await (await fetch("/api/reports/outcomes")).json();
+    $("out-closed").textContent = o.incidents_closed;
+    $("out-closed-note").textContent = `${o.incidents_open} open · ${o.reopened} reopened`;
+    $("out-ftf").textContent =
+      o.first_time_fix_rate === null ? "–" : `${Math.round(o.first_time_fix_rate * 100)}%`;
+    $("out-ftf-note").textContent = "closed with the first fix tried";
+    $("out-ttc").textContent =
+      o.median_minutes_to_close === null ? "–" : `${o.median_minutes_to_close} min`;
+    $("out-ttc-note").textContent = "from rejection to verified fix";
+    $("out-contained").textContent = o.pieces_contained;
+    $("out-contained-note").textContent = "held in quarantine, not shipped";
+  } catch {
+    /* tiles keep their last values */
+  }
+}
+
+function bindSummary() {
+  const button = $("summary-write");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Writing…";
+    try {
+      const s = await (await fetch("/api/reports/shift", { method: "POST" })).json();
+      document.querySelector('[data-summary="en"]').textContent = s.english;
+      document.querySelector('[data-summary="gu"]').textContent = s.gujarati;
+      $("summary-source").textContent =
+        s.written_by === "gemini"
+          ? "Written by Gemini; every number checked against the action log."
+          : "Fixed template (Gemini unavailable, or its numbers did not match the log).";
+    } catch {
+      $("summary-source").textContent = "Could not write the summary right now.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Write";
+    }
+  });
 }
 
 async function refreshLatency() {
@@ -197,6 +226,10 @@ function bindLanguageTabs() {
 }
 
 showShift();
+setInterval(showShift, 60000);
+refreshOutcomes();
+setInterval(refreshOutcomes, 5000);
+bindSummary();
 bindLanguageTabs();
 bindActions();
 // Incident lifecycle (the newest incident, open or just closed)
@@ -293,6 +326,7 @@ async function showRules() {
       `Reject rate above <b class="text-primary">${Math.round(r.reject_rate_hold_threshold * 1000) / 10}%</b> → propose a hold`,
       `Purchase above <b class="text-primary">₹${Math.round(r.purchase_approval_limit_inr).toLocaleString("en-IN")}</b> → plant lead approves`,
       `Undo allowed for <b class="text-primary">${minutes}</b> after a commit`,
+      `A fix is verified on at least <b class="text-primary">${r.min_trial_pieces}</b> trial pieces`,
     ].map((line) => `<li>${line}</li>`).join("");
   } catch {
     /* shown as "–" */
@@ -333,3 +367,5 @@ setInterval(refreshErp, 30_000);
 setInterval(showShift, 60_000);
 
 new DebugReport($("debug-download")).init();
+
+registerServiceWorker();

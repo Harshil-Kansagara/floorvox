@@ -81,6 +81,9 @@ class InMemoryErpGateway(ErpGateway):
                 return ItemInfo(code=item.code, name=item.name, valuation_rate=item.valuation_rate)
         raise ErpError(f"Item {item_code} does not exist in ERPNext.")
 
+    def add_machine(self, machine: str) -> None:
+        self._machines[machine] = MachineStatus.PRODUCTION
+
     async def machines(self) -> dict[str, MachineStatus]:
         return dict(self._machines)
 

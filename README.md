@@ -39,6 +39,9 @@ back and confirmed by a human before it is committed.
 | 🔧 | **End-to-end workflow** | Fix with agreed success criteria, spares check and approval-gated purchase request from a single spoken report |
 | 🔁 | **Verify and reopen** | Success criteria agreed before each fix; a measured trial closes the incident or reopens it, and a second reopen escalates to the plant lead |
 | ↩️ | **Undo and audit trail** | Every action is logged with who confirmed it, and can be undone within a time window |
+| 📈 | **Quality-loop numbers** | Incidents closed, first-time fix rate, time to close and pieces contained, counted from the action log |
+| 📝 | **Bilingual shift summary** | Gujarati for the floor, English for management; Gemini writes it, code checks every number |
+| 📱 | **Installable app** | A progressive web app for the supervisor's phone; plant data is never cached |
 | 🏢 | **Gemini Enterprise** | A knowledge agent that plant heads can query from the Gemini Enterprise app |
 
 ## Architecture
@@ -78,6 +81,41 @@ See [docs/architecture.md](docs/architecture.md) and the [architecture decision 
 | Hosting & ops | Cloud Run, Secret Manager, Cloud Logging |
 | Frontend | Progressive web app (HTML, Tailwind CSS, JavaScript, Web Audio) |
 | Tooling | uv, Ruff, pytest, pre-commit, GitHub Actions |
+
+## Results
+
+Measured on the demo plant. Raw files are in [`eval/results`](eval/results); method notes in
+[`docs/benchmarks`](docs/benchmarks).
+
+**Voice turn-taking** ([details](docs/benchmarks/step2-latency.md)). The same report with a spoken
+correction ("40 piece reject… 45"), 10 runs per setting, reply time measured on the server:
+
+| Language | Silence before replying | Reply p50 / p95 | Read-back had the corrected 45 |
+|---|---|---|---|
+| Hinglish | 500 ms | 756 / 841 ms | 0 of 10 (replied in the pause) |
+| Hinglish | 800 ms | 952 / 965 ms | 10 of 10 |
+| Gujarati | 800 ms | 913 / 966 ms | 10 of 10 |
+
+**Plant knowledge (Agent Search).** 20 questions over the demo plant's 40 SOP passages and past fixes
+([`eval/knowledge_questions.json`](eval/knowledge_questions.json)): the right passage was in the top 3
+for 95% of questions and first for 75%; search p50 327 ms, p95 871 ms.
+
+**Live end-to-end runs** (4–5 Dec 2026, Gemini Live and ERPNext v16 on Frappe Cloud, read from the
+debug report of each run):
+
+- A full loop by voice (rejection, hold, diagnosis, fix, trial, release) closed the incident in 3 to 4
+  minutes of conversation, with one "haan" per action.
+- Replies with tool calls and ERP writes: p50 1.8–2.1 s, p95 2.3–2.9 s. A cited diagnosis takes 7–8 s,
+  covered by a spoken "Ek second, SOP check karta hoon".
+- The second chatter incident on CNC-3 ranked first the fix that FloorVox had verified in the
+  previous one (`INC-DFFB2C`), with high confidence: the loop learns from its own closed incidents.
+- A voice undo answers in under 0.2 s; ERPNext finishes the cancellation in the background about
+  0.5 s later.
+
+**Exception handling.** The seven exception cases of the
+[problem statement](docs/problem-statement-v3.1.md) (§5: correction, missing field, ambiguous machine,
+duplicate report, low-confidence ID, out of policy, undo) are scripted scenario tests in
+[`tests/scenarios`](tests/scenarios/test_exceptions.py).
 
 ## Getting started
 
@@ -301,6 +339,8 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | `PLANT_REJECT_RATE_LIMIT` | Reject rate above which FloorVox proposes a hold | `0.05` |
 | `PLANT_APPROVAL_LIMIT_INR` | Purchases above this need the plant lead | `5000` |
 | `PLANT_UNDO_WINDOW_S` | Seconds a committed action can be undone | `120` |
+| `PLANT_MIN_TRIAL_PIECES` | Smallest trial that can verify a fix (SOP-QA-11 §2) | `10` |
+| `PLANT_TIMEZONE` | The plant's time zone (IANA name), for spoken times and shift boundaries | `Asia/Kolkata` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
 | `PORT` | HTTP port | `8080` |
@@ -330,14 +370,15 @@ floorvox/
 │   ├── incidents/        # Incident lifecycle and the outcome verifier (Firestore)
 │   ├── policy/           # Plant rules and the spoken-consent check
 │   ├── knowledge/        # Plant documents: search (Agent Search or in-memory), cited diagnosis
+│   ├── reports/          # Shift figures, outcome numbers and the bilingual shift summary
 │   ├── erp/              # ERP gateway: ERPNext adapter, in-memory demo plant
 │   └── models/           # Pydantic schemas
 ├── web/                  # Progressive web app: voice screen (index) and action log (console)
 ├── knowledge/            # Demo plant SOPs, machine card and past fixes (cited by FloorVox)
 ├── eval/                 # Evaluation harness and measured results
-├── tests/                # Unit and integration tests
+├── tests/                # Unit, integration and exception-scenario tests
 ├── deploy/               # Deployment scripts
-├── scripts/              # Developer utilities (platform check, latency probe)
+├── scripts/              # Developer utilities (platform check, latency probe, icons)
 └── docs/                 # Specification, architecture, ADRs, benchmarks, design system
 ```
 

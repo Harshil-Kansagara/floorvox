@@ -6,6 +6,10 @@
   <meta name="theme-color" content="#13294B" />
   <title>FloorVox · Action log</title>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="FloorVox" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -130,6 +134,49 @@
             <span class="material-symbols-outlined text-[28px]">record_voice_over</span>
           </div>
           <div class="absolute bottom-0 left-0 right-0 h-1 bg-on-tertiary-container"></div>
+        </div>
+      </section>
+
+      <!-- Closed-loop outcomes (last 7 days), counted by code from incidents and the action log -->
+      <section class="mb-space-lg">
+        <div class="mb-space-xs flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[20px] text-primary">published_with_changes</span>
+          <span class="text-headline-md text-primary">Quality loop</span>
+          <span class="text-body-sm text-on-surface-variant">· last 7 days</span>
+        </div>
+        <div class="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-4">
+          <div class="flex items-center justify-between rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Incidents closed</span>
+              <span id="out-closed" class="text-headline-xl text-primary tabular">–</span>
+              <span id="out-closed-note" class="text-body-sm text-on-surface-variant"></span>
+            </div>
+            <span class="material-symbols-outlined text-[28px] text-primary">task_alt</span>
+          </div>
+          <div class="flex items-center justify-between rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">First-time fix rate</span>
+              <span id="out-ftf" class="text-headline-xl text-primary tabular">–</span>
+              <span id="out-ftf-note" class="text-body-sm text-on-surface-variant"></span>
+            </div>
+            <span class="material-symbols-outlined text-[28px] text-primary">target</span>
+          </div>
+          <div class="flex items-center justify-between rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Median time to close</span>
+              <span id="out-ttc" class="text-headline-xl text-primary tabular">–</span>
+              <span id="out-ttc-note" class="text-body-sm text-on-surface-variant"></span>
+            </div>
+            <span class="material-symbols-outlined text-[28px] text-primary">timer</span>
+          </div>
+          <div class="flex items-center justify-between rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-label-sm uppercase tracking-wider text-on-surface-variant">Pieces contained</span>
+              <span id="out-contained" class="text-headline-xl text-primary tabular">–</span>
+              <span id="out-contained-note" class="text-body-sm text-on-surface-variant"></span>
+            </div>
+            <span class="material-symbols-outlined text-[28px] text-primary">inventory_2</span>
+          </div>
         </div>
       </section>
 
@@ -260,7 +307,10 @@
                 <span class="material-symbols-outlined text-[20px] text-primary">quick_reference</span>
                 <span class="text-headline-md text-primary">Shift summary</span>
               </div>
-              <span id="shift-chip" class="rounded bg-surface-container-high px-2 py-0.5 text-label-sm uppercase text-primary">–</span>
+              <div class="flex items-center gap-1">
+                <span id="shift-chip" class="rounded bg-surface-container-high px-2 py-0.5 text-label-sm uppercase text-primary">–</span>
+                <button id="summary-write" type="button" class="min-h-[32px] rounded-lg bg-primary px-2 text-label-sm uppercase text-on-primary">Write</button>
+              </div>
             </div>
             <div class="flex items-center gap-1 rounded-lg bg-surface-container p-1" role="tablist">
               <button data-lang="en" class="lang-tab flex-1 rounded-md bg-surface-container-lowest py-1.5 text-center text-label-sm uppercase text-primary shadow-sm">English</button>
@@ -272,6 +322,7 @@
             <div data-summary="gu" class="hidden rounded-lg border-l-4 border-secondary bg-surface-container-low p-space-sm text-body-sm leading-relaxed">
               શિફ્ટના અંતે ઉપરની પુષ્ટિ થયેલી ક્રિયાઓ પરથી દ્વિભાષી હેન્ડઓવર સારાંશ લખાશે.
             </div>
+            <span id="summary-source" class="text-body-sm text-on-surface-variant">Numbers are counted by FloorVox from the action log; Gemini writes the sentences.</span>
           </div>
         </div>
       </div>

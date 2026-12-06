@@ -112,7 +112,13 @@ class PlantToolkit:
         }
     
     async def report_rejection(
-        self, machine: str, batch: str, quantity: int, defect: str, tool_context: ToolContext
+        self,
+        machine: str,
+        batch: str,
+        quantity: int,
+        defect: str,
+        tool_context: ToolContext,
+        new_report: bool = False,
     ) -> dict:
         """Proposes recording rejected pieces. Creates a draft only; nothing changes yet.
 
@@ -124,9 +130,11 @@ class PlantToolkit:
             batch: Batch number, e.g. "B-217".
             quantity: Number of rejected pieces; the corrected number if it was corrected.
             defect: The defect in the supervisor's words, e.g. "chatter marks".
+            new_report: True only after the supervisor said these are new pieces, when
+                FloorVox reported the same machine and batch as already logged.
         """
         result = await self._desk.propose_rejection(
-            _session_id(tool_context), machine.upper(), batch.upper(), quantity, defect
+            _session_id(tool_context), machine, batch, quantity, defect, new_report
         )
         return self._proposal(result.ok, result.message, result.action)
 
@@ -140,9 +148,7 @@ class PlantToolkit:
             batch: Batch number, e.g. "B-217".
             reason: Short reason, e.g. "reject rate 15% above 5% limit".
         """
-        result = await self._desk.propose_hold(
-            _session_id(tool_context), machine.upper(), batch.upper(), reason
-        )
+        result = await self._desk.propose_hold(_session_id(tool_context), machine, batch, reason)
         return self._proposal(result.ok, result.message, result.action)
     
     async def request_spare_part(
@@ -198,6 +204,8 @@ class PlantToolkit:
                 }
                 for fix in incident.fixes
             ],
+            "note": "If the supervisor asked to release, remove the hold or restart the "
+            "machine, call propose_release now and say its answer.",
         }
 
     async def propose_fix(
@@ -255,7 +263,9 @@ class PlantToolkit:
         self, tool_context: ToolContext, machine: str = "", batch: str = ""
     ) -> dict:
         """Proposes releasing a held batch back to Finished Goods and restarting the machine.
-        Allowed only after a fix passed verification. Draft only.
+        Call it for EVERY request to release, remove a hold ("hold hatao") or restart a
+        machine, even when you expect a refusal: the refusal cites the plant's rule and says
+        what to offer. Allowed only after a fix passed verification. Draft only.
 
         Args:
             machine: Machine ID, e.g. "CNC-3". Leave empty if the supervisor did not name one.
@@ -454,7 +464,7 @@ class PlantToolkit:
             "message": messages.get(action.status.value, action.status.value),
             "action_id": action.id,
         }
-    
+
     @staticmethod
     def _resolve_item(query: str) -> str | None:
         words = {w for w in query.lower().replace("-", " ").split() if len(w) > 2}

@@ -1,6 +1,7 @@
 // FloorVox voice screen: wires the mic, the WebSocket, the speaker and the conversation stream.
 import { ActionCards } from "./action-card.js";
 import { DebugReport } from "./debug-report.js";
+import { registerServiceWorker } from "./pwa.js";
 import { MicCapture } from "./mic-capture.js";
 import { PcmPlayer } from "./pcm-player.js";
 import { VoiceClient } from "./voice-client.js";
@@ -333,3 +334,5 @@ class FloorVoxApp {
 
 const app = new FloorVoxApp();
 new DebugReport(document.getElementById("debug-download"), app.conversation).init();
+
+registerServiceWorker();

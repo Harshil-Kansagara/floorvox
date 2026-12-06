@@ -7,9 +7,11 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import TypeVar
+from zoneinfo import ZoneInfo
 
 from app.actions.events import ActionEvents
 from app.actions.ledger import ActionLedger
+from app.actions.references import ReferenceResolver
 from app.erp.gateway import ErpError, ErpGateway
 from app.incidents.desk import IncidentDesk
 from app.models.actions import Action, ActionKind, ActionStatus, ProposalResult, TraceStep
@@ -18,6 +20,9 @@ from app.models.incidents import IncidentStatus, SuccessCriteria
 from app.policy.engine import PolicyEngine
 
 T = TypeVar("T")
+
+DEFAULT_PLANT_TZ = ZoneInfo("Asia/Kolkata") 
+DUPLICATE_WINDOW = timedelta(minutes=30) 
 
 logger = logging.getLogger("floorvox.actions")
 
@@ -58,6 +63,7 @@ class ActionDesk:
         events: ActionEvents,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         incidents: IncidentDesk | None = None,
+        timezone: ZoneInfo = DEFAULT_PLANT_TZ,
     ) -> None:
         self._erp = erp
         self._ledger = ledger
@@ -65,17 +71,39 @@ class ActionDesk:
         self._events = events
         self._now = clock
         self._incidents = incidents
+        self._tz = timezone
         self._background: set[asyncio.Task] = set()
+        self._references_resolver = ReferenceResolver(erp)
 
     # Proposals
     
     async def propose_rejection(
-        self, session_id: str | None, machine: str, batch: str, quantity: float, defect: str
+        self,
+        session_id: str | None,
+        machine: str,
+        batch: str,
+        quantity: float,
+        defect: str,
+        new_report: bool = False,
     ) -> ProposalResult:
+        refs = await self._references(machine, batch)
+        if isinstance(refs, ProposalResult):
+            return refs
+        machine, batch = refs
         if duplicate := await self._open_duplicate(
             session_id, ActionKind.REJECTION, machine=machine, batch=batch, quantity=quantity
         ):
             return duplicate
+        corrected = await self._supersede_rejection(session_id, machine, batch)
+        if not new_report and (earlier := await self._recent_rejection(machine, batch)):
+            when = earlier.decided_at.astimezone(self._tz).strftime("%H:%M")
+            return ProposalResult(
+                ok=False,
+                message=f"Already logged as {earlier.id} at {when}: {earlier.quantity:g} pieces "
+                f"from batch {batch}, {earlier.reason}. Nothing drafted. Ask whether this is "
+                "the same report (then nothing to do) or new pieces to add (then call again "
+                "with new_report=true).",
+            )
         try:
             item_code = await self._erp.batch_item(batch)
             quantities = await self._erp.batch_quantities(batch)
@@ -126,15 +154,21 @@ class ActionDesk:
             }
         await self._store(action)
         message = action.read_back
+        if corrected:
+            message = f"Corrected: this replaces the draft for {corrected}. {message}"
         if check.suggest_hold:
             message += (
                 " After this is confirmed, FloorVox drafts the hold of the batch and machine."
             )
         return ProposalResult(ok=True, message=message, action=action)
-    
+
     async def propose_hold(
         self, session_id: str | None, machine: str, batch: str, reason: str
     ) -> ProposalResult:
+        refs = await self._references(machine, batch)
+        if isinstance(refs, ProposalResult):
+            return refs
+        machine, batch = refs
         if duplicate := await self._open_duplicate(
             session_id, ActionKind.HOLD, machine=machine, batch=batch
         ):
@@ -244,10 +278,16 @@ class ActionDesk:
         allowed_defects: int,
         defect: str,
     ) -> ProposalResult:
-        if duplicate := await self._open_duplicate(
-            session_id, ActionKind.FIX, machine=machine, reason=fix
-        ):
-            return duplicate
+        corrected = None
+        for open_fix in await self._open_drafts(session_id, ActionKind.FIX, machine):
+            criteria_then = open_fix.details.get("criteria", {})
+            if _same(open_fix.reason, fix) and (
+                criteria_then.get("trial_pieces"),
+                criteria_then.get("allowed_defects"),
+            ) == (trial_pieces, allowed_defects):
+                return ProposalResult(ok=True, message=open_fix.read_back, action=open_fix)
+            await self.discard(open_fix.id, "FloorVox (corrected by the supervisor)")
+            corrected = open_fix.read_back
         incident = await self._open_incident(machine)
         if incident is None:
             return ProposalResult(ok=False, message=f"There is no open incident on {machine}.")
@@ -259,9 +299,16 @@ class ActionDesk:
                 message=f"{waiting.id} ({waiting.description}) is already agreed and waiting "
                 "for its trial result. Ask for the trial result; do not propose it again.",
             )
-        if trial_pieces <= 0 or allowed_defects < 0 or allowed_defects >= trial_pieces:
+        minimum = self._policy.rules.min_trial_pieces
+        if trial_pieces < minimum:
             return ProposalResult(
-                ok=False, message="Trial pieces must be above zero and allowed defects fewer."
+                ok=False,
+                message=f"Not allowed: SOP-QA-11 §2 verifies a fix on at least {minimum} trial "
+                f"pieces, not {trial_pieces}. Nothing drafted. Say so and offer {minimum}.",
+            )
+        if allowed_defects < 0 or allowed_defects >= trial_pieces:
+            return ProposalResult(
+                ok=False, message="Allowed defects must be fewer than the trial pieces."
             )
         criteria = SuccessCriteria(
             trial_pieces=trial_pieces,
@@ -282,7 +329,24 @@ class ActionDesk:
             details={"criteria": criteria.model_dump(), "fix_id": fix_id},
         )
         await self._store(action)
-        return ProposalResult(ok=True, message=action.read_back, action=action)
+        message = action.read_back
+        if corrected:
+            message = f'Corrected: this replaces the draft "{corrected}" {message}'
+        return ProposalResult(ok=True, message=message, action=action)
+
+    async def _open_drafts(
+        self, session_id: str | None, kind: ActionKind, machine: str
+    ) -> list[Action]:
+        if session_id is None:
+            return []
+        return [
+            a
+            for a in await self._ledger.recent(30)
+            if a.session_id == session_id
+            and a.kind == kind
+            and a.machine == machine
+            and a.status == ActionStatus.PROPOSED
+        ]
 
     async def propose_verification(
         self, session_id: str | None, machine: str, trial_pieces: int, defective: int
@@ -298,12 +362,29 @@ class ActionDesk:
         incident = await self._open_incident(machine)
         fix = incident.current_fix if incident else None
         if fix is None or fix.result is not None:
+            if drafts := await self._open_drafts(session_id, ActionKind.FIX, machine):
+                return ProposalResult(
+                    ok=False,
+                    message=f"The fix is not agreed yet ({drafts[0].read_back}). Nothing "
+                    "recorded. If the supervisor named other trial numbers, call propose_fix "
+                    "again with them (it replaces the draft); then read back and ask for haan.",
+                )
             return ProposalResult(
                 ok=False, message=f"No fix on {machine} is waiting for a trial result."
             )
         if trial_pieces <= 0 or not 0 <= defective <= trial_pieces:
             return ProposalResult(
                 ok=False, message="Defective pieces must be between 0 and the trial pieces."
+            )
+        if trial_pieces < fix.criteria.trial_pieces and defective <= fix.criteria.allowed_defects:
+            # Too few pieces to judge yet: not a failed fix, an unfinished trial.
+            return ProposalResult(
+                ok=False,
+                message=f"Only {trial_pieces} of the agreed {fix.criteria.trial_pieces} trial "
+                f"pieces. Nothing recorded: the fix is neither passed nor failed yet (SOP-QA-11 "
+                f"§2, the criteria do not change after the trial). Ask them to run the other "
+                f"{fix.criteria.trial_pieces - trial_pieces} and report all "
+                f"{fix.criteria.trial_pieces}.",
             )
         defect = fix.criteria.defect or "defects"
         action = self._new(
@@ -339,7 +420,9 @@ class ActionDesk:
         if incident is None or incident.status != IncidentStatus.CLOSED:
             return ProposalResult(
                 ok=False,
-                message=f"{machine} can be released only after a fix passes verification.",
+                message=f"Not allowed: SOP-QA-03 §5 releases a held batch and restarts "
+                f"{machine} only after a fix has passed its trial. Say so, citing the rule, and "
+                "offer to escalate to the plant head (SOP-QA-03 §6). Nothing drafted.",
             )
         try:
             item_code = await self._erp.batch_item(batch)
@@ -393,13 +476,20 @@ class ActionDesk:
     async def confirm(self, action_id: str, decided_by: str, consent: str) -> Action:
         action = await self._require(action_id, ActionStatus.PROPOSED)
         await self._check_release_still_allowed(action)
+        await self._check_trial_still_current(action)
         action.decided_at, action.decided_by, action.consent = self._now(), decided_by, consent
         if action.requires_approval:
             action.status = ActionStatus.NEEDS_APPROVAL
             await self._store(action)
             return action
-        return await self._commit(action)
-    
+        committed = await self._commit(action)
+        if committed.kind == ActionKind.FIX and committed.incident_id:
+            # A new fix was agreed: a trial result still drafted for the old one is stale.
+            await self._discard_open(
+                committed.incident_id, ActionKind.VERIFICATION, "a new fix was agreed"
+            )
+        return committed
+
     async def approve(self, action_id: str, approver: str) -> Action:
         action = await self._require(action_id, ActionStatus.NEEDS_APPROVAL)
         action.decided_by = f"{action.decided_by}; approved by {approver}"
@@ -486,21 +576,35 @@ class ActionDesk:
             action.details = details
         await self._store(action)
         if action.kind == ActionKind.VERIFICATION and action.incident_id:
-            await self._discard_releases(action.incident_id, decided_by)
+            # The fix is unproven again: a release drafted on the strength of it is withdrawn.
+            await self._discard_open(
+                action.incident_id, ActionKind.RELEASE, f"trial result undone by {decided_by}"
+            )
         return action
 
-    async def _discard_releases(self, incident_id: str, decided_by: str) -> None:
-        """An undone trial result reopens the question of whether the fix worked, so a
-        release drafted on the strength of it is withdrawn."""
+    async def _discard_open(self, incident_id: str, kind: ActionKind, why: str) -> None:
+        """Withdraws open drafts of one kind for an incident that a later decision made stale."""
         for open_action in await self._ledger.recent(50):
             if (
-                open_action.kind == ActionKind.RELEASE
+                open_action.kind == kind
                 and open_action.incident_id == incident_id
                 and open_action.status == ActionStatus.PROPOSED
             ):
-                await self.discard(
-                    open_action.id, f"FloorVox (trial result undone by {decided_by})"
-                )
+                await self.discard(open_action.id, f"FloorVox ({why})")
+
+    async def _check_trial_still_current(self, action: Action) -> None:
+        """A trial result belongs to one fix. If another fix was agreed after it was drafted,
+        confirming it would record the result against the wrong fix."""
+        if action.kind != ActionKind.VERIFICATION or not (self._incidents and action.incident_id):
+            return
+        incident = await self._incidents.get(action.incident_id)
+        current = incident.current_fix if incident else None
+        if current and current.id != action.details.get("fix_id"):
+            raise ActionError(
+                f"This trial result was for {action.reason}, but the agreed fix is now "
+                f"{current.description}. Nothing changed. Ask for the trial result of "
+                f"{current.description}."
+            )
 
     async def _check_release_still_allowed(self, action: Action) -> None:
         if action.kind != ActionKind.RELEASE or not (self._incidents and action.incident_id):
@@ -528,6 +632,60 @@ class ActionDesk:
         return [
             a for a in await self._ledger.recent(50) if a.session_id == session_id and a.status.open
         ]
+
+    async def _references(self, machine: str, batch: str) -> tuple[str, str] | ProposalResult:
+        """The ERP's machine and batch IDs for what was heard, or the question to ask."""
+        try:
+            found_machine = await self._references_resolver.machine(machine)
+            found_batch = await self._references_resolver.batch(batch)
+        except ErpError as exc:
+            return ProposalResult(ok=False, message=str(exc))
+        for found in (found_machine, found_batch):
+            if found.value is None:
+                return ProposalResult(ok=False, message=found.message)
+        return found_machine.value, found_batch.value
+
+    async def _supersede_rejection(
+        self, session_id: str | None, machine: str, batch: str
+    ) -> str | None:
+        """A spoken correction ("40 piece… nahi, 45") replaces the open draft for the same
+        machine and batch, so only the corrected one can be confirmed."""
+        if session_id is None:
+            return None
+        for action in await self._ledger.recent(30):
+            if (
+                action.session_id == session_id
+                and action.kind == ActionKind.REJECTION
+                and action.status == ActionStatus.PROPOSED
+                and (action.machine, action.batch) == (machine, batch)
+            ):
+                await self.discard(action.id, "FloorVox (corrected by the supervisor)")
+                return f"{action.quantity:g} pieces, {action.reason}"
+        return None
+
+    async def _recent_rejection(self, machine: str, batch: str) -> Action | None:
+        """A rejection already committed for this machine and batch in the last 30 minutes,
+        while its incident is still open: the same report said twice, or new pieces? Only the
+        supervisor knows. Once that incident is closed (fix verified), a new report is a new
+        problem, so it is not questioned."""
+        since = self._now() - DUPLICATE_WINDOW
+        for action in await self._ledger.recent(50):
+            if (
+                action.kind == ActionKind.REJECTION
+                and action.status == ActionStatus.COMMITTED
+                and (action.machine, action.batch) == (machine, batch)
+                and action.decided_at
+                and action.decided_at >= since
+                and not await self._incident_closed(action.incident_id)
+            ):
+                return action
+        return None
+
+    async def _incident_closed(self, incident_id: str | None) -> bool:
+        if not (incident_id and self._incidents):
+            return False
+        incident = await self._incidents.get(incident_id)
+        return incident is not None and not incident.status.open
 
     async def _open_duplicate(
         self, session_id: str | None, kind: ActionKind, **expected: object

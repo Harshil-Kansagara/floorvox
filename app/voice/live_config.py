@@ -1,5 +1,3 @@
-"""Builds the Gemini Live settings for a voice session: languages, vocabulary and turn-taking."""
-
 from __future__ import annotations
 
 from google.adk.agents.run_config import RunConfig, StreamingMode
@@ -7,8 +5,10 @@ from google.genai import types
 
 from app.core.config import Settings
 
-# Terms the transcriber should not "correct" into everyday words. In later steps this list is
-# extended from the plant's own machines, batches and parts.
+# Terms the transcriber should not "correct" into everyday words. Batch numbers are left out on
+# purpose: with "B-217" listed, a spoken "B do saat ek" (B-271) was transcribed as B-217 in a live
+# run, so the vocabulary turned a wrong batch into a plausible one. A batch ID must be heard as
+# spoken and then checked against the ERP (app/actions/references.py), never nudged towards it.
 SHOP_FLOOR_VOCABULARY = [
     "FloorVox",
     "CNC-1",
@@ -16,7 +16,6 @@ SHOP_FLOOR_VOCABULARY = [
     "CNC-3",
     "CNC-4",
     "VMC-1",
-    "B-217",
     "batch",
     "reject",
     "rework",

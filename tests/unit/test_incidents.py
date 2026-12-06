@@ -51,7 +51,7 @@ async def test_reject_hold_fix_fails_reopens_second_fix_passes_release() -> None
 
     # A release is refused while the incident is open.
     refused = await desk.propose_release("s", "CNC-3", "B-217")
-    assert not refused.ok and "only after a fix passes" in refused.message
+    assert not refused.ok and "only after a fix has passed" in refused.message
 
     await yes(desk, await desk.propose_fix("s", "CNC-3", "reduce cutting load", 10, 0, ""))
     approved = await incidents.get(incident.id)

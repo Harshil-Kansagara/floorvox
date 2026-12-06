@@ -1,6 +1,5 @@
-"""Builds the FastAPI application: one place that wires controllers, static web and lifecycle."""
-
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from app.api.health import HealthController
 from app.api.incidents import IncidentsController
 from app.api.knowledge import KnowledgeController
 from app.api.plant_rules import PlantRulesController
+from app.api.reports import ReportsController
 from app.api.voice import MetricsController, VoiceController
 from app.core.config import Settings
 from app.core.logging import LoggingConfigurator
@@ -39,9 +39,17 @@ from app.knowledge.log import KnowledgeLog
 from app.knowledge.safety import SafetyBriefing
 from app.policy.consent import ConsentTracker
 from app.policy.engine import PolicyEngine
+from app.reports.figures import PlantFigures
+from app.reports.shift_summary import (
+    GeminiShiftWriter,
+    ShiftSummaryService,
+    ShiftWriter,
+    TemplateShiftWriter,
+)
 from app.tools.knowledge_toolkit import KnowledgeToolkit
 from app.tools.monitor import ToolCallMonitor
 from app.tools.plant_toolkit import PlantToolkit
+from app.tools.report_toolkit import ReportToolkit
 from app.voice.latency import LatencyRecorder
 from app.voice.live_config import LiveRunConfigFactory
 from app.voice.runner import AdkLiveRunner, LiveAgentRunner
@@ -62,6 +70,7 @@ class FloorVoxApplication:
         ledger: ActionLedger | None = None,
         incident_repository: IncidentRepository | None = None,
         cause_ranker: CauseRanker | None = None,
+        shift_writer: ShiftWriter | None = None,
     ) -> None:
         self._settings = settings
         LoggingConfigurator(settings).configure()
@@ -71,12 +80,14 @@ class FloorVoxApplication:
         self.incidents = IncidentDesk(
             incident_repository, mirror=NonConformanceMirror(self.erp, incident_repository)
         )
+        ledger = ledger or ActionLedgerFactory(settings).build()
         self.desk = ActionDesk(
             self.erp,
-            ledger or ActionLedgerFactory(settings).build(),
+            ledger,
             PolicyEngine(settings.plant_rules),
             events,
             incidents=self.incidents,
+            timezone=settings.plant_tz,
         )
         corpus = KnowledgeCorpus.from_folder()
         safety = SafetyBriefing(corpus, self.incidents)
@@ -97,11 +108,14 @@ class FloorVoxApplication:
             self.knowledge_log,
             safety=safety,
         )
+        figures = PlantFigures(ledger, self.incidents, settings.plant_tz)
+        summaries = ShiftSummaryService(figures, shift_writer or self._shift_writer(settings))
+        report_tools = ReportToolkit(summaries)
         recorder = LatencyRecorder()
         runner = live_runner or AdkLiveRunner(
             FloorAgentFactory(
                 settings,
-                toolkit.tools() + knowledge_tools.tools(),
+                toolkit.tools() + knowledge_tools.tools() + report_tools.tools(),
                 monitor=ToolCallMonitor(trace_sink=self.desk.add_trace),
             ).build(),
             LiveRunConfigFactory(settings),
@@ -114,6 +128,7 @@ class FloorVoxApplication:
             IncidentsController(self.incidents),
             PlantRulesController(settings.plant_rules),
             KnowledgeController(self.knowledge_log, self.knowledge),
+            ReportsController(figures, summaries),
         ]
         if settings.debug_report:  # local testing only: never registered on Cloud Run
             self._controllers.append(
@@ -133,6 +148,12 @@ class FloorVoxApplication:
         if settings.google_cloud_project and settings.app_env != "test":
             return GeminiCauseRanker.from_settings(settings)
         return UnavailableCauseRanker()
+
+    @staticmethod
+    def _shift_writer(settings: Settings) -> ShiftWriter:
+        if settings.google_cloud_project and settings.app_env != "test":
+            return GeminiShiftWriter.from_settings(settings)
+        return TemplateShiftWriter()
 
     @asynccontextmanager
     async def _lifespan(self, _: FastAPI):
@@ -163,5 +184,7 @@ class FloorVoxApplication:
         for controller in self._controllers:
             app.include_router(controller.router)
         # Mounted last so API and WebSocket routes take precedence over static files.
+        # Browsers expect the PWA manifest as JSON; Python does not know the extension.
+        mimetypes.add_type("application/manifest+json", ".webmanifest")
         app.mount("/", StaticFiles(directory=self.WEB_DIR, html=True), name="web")
         return app

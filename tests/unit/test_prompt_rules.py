@@ -23,3 +23,12 @@ def test_prompt_keeps_knowledge_to_cited_documents_and_safety_verbatim() -> None
     assert "`lookup_sop`" in prompt and "`suggest_causes`" in prompt
     assert "Never answer from general knowledge" in prompt
     assert "word for word" in prompt and "never translate, shorten, reorder or add a step" in prompt
+
+
+def test_batch_numbers_are_not_in_the_speech_vocabulary() -> None:
+    """A listed batch pulled a spoken "B do saat ek" (B-271) towards B-217 in a live run."""
+    import re
+
+    from app.voice.live_config import SHOP_FLOOR_VOCABULARY
+
+    assert not [term for term in SHOP_FLOOR_VOCABULARY if re.fullmatch(r"B-?\d+", term)]

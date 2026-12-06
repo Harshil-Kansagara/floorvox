@@ -8,7 +8,8 @@ Decide from measured results, not opinion, whether a fix has worked.
 ## 2. Agree the criteria first
 Before the trial, agree the number of trial pieces and the number that may still show the defect.
 For surface defects such as chatter marks, the demo plant's default is 10 trial pieces with none
-showing the defect. Do not change the criteria after the trial.
+showing the defect, and no trial is shorter than 10 pieces. Do not change the criteria after the
+trial.
 
 ## 3. Run the trial
 Run the trial pieces at the normal production parameters, unless the fix itself is a parameter

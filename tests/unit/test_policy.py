@@ -139,6 +139,7 @@ def test_plant_rules_come_from_settings() -> None:
         plant_reject_rate_limit=0.2,
         plant_approval_limit_inr=25_000,
         plant_undo_window_s=300,
+        plant_min_trial_pieces=20,
     )
     engine = PolicyEngine(settings.plant_rules)
     assert not engine.check_rejection(45, "B-217", 300, 300).suggest_hold  # 15% < 20%
@@ -149,6 +150,7 @@ def test_plant_rules_come_from_settings() -> None:
         "reject_rate_hold_threshold": 0.2,
         "purchase_approval_limit_inr": 25_000,
         "undo_window_s": 300,
+        "min_trial_pieces": 20,
     }
 
 

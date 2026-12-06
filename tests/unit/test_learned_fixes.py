@@ -37,7 +37,10 @@ async def yes(desk: ActionDesk, proposal) -> None:
 
 async def close_one_incident(desk: ActionDesk) -> None:
     """The deck's story: reduce load fails 3 of 10, bearing replacement passes 0 of 10."""
-    await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 20, "chatter marks"))
+    await yes(
+        desk,
+        await desk.propose_rejection("s", "CNC-3", "B-217", 20, "chatter marks", new_report=True),
+    )
     await yes(desk, await desk.propose_fix("s", "CNC-3", "reduce cutting load", 10, 0, ""))
     await yes(desk, await desk.propose_verification("s", "CNC-3", 10, 3))
     await yes(desk, await desk.propose_fix("s", "CNC-3", "replace spindle bearing", 10, 0, ""))
@@ -57,7 +60,10 @@ async def test_a_closed_incident_becomes_a_citable_past_fix() -> None:
 
 async def test_open_or_unverified_incidents_teach_nothing() -> None:
     desk, incidents = make()
-    await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 20, "chatter marks"))
+    await yes(
+        desk,
+        await desk.propose_rejection("s", "CNC-3", "B-217", 20, "chatter marks", new_report=True),
+    )
     assert past_fix_from((await incidents.recent())[0]) is None
     assert await LearnedFixes(incidents).passages() == []
 
@@ -83,7 +89,10 @@ async def test_the_next_incident_on_the_same_machine_cites_the_learned_fix() -> 
     desk, incidents = make()
     await close_one_incident(desk)
     first = (await incidents.recent())[0].id
-    await yes(desk, await desk.propose_rejection("s", "CNC-3", "B-217", 15, "chatter marks"))
+    await yes(
+        desk,
+        await desk.propose_rejection("s", "CNC-3", "B-217", 15, "chatter marks", new_report=True),
+    )
 
     ranker = RecordingRanker()
     search = InMemoryKnowledgeSearch(CORPUS)
