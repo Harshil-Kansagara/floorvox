@@ -1,0 +1,21 @@
+# Files gcloud does not upload with `gcloud run deploy --source .` (the image is built from the
+# Dockerfile, which only copies app/, web/ and knowledge/).
+.gcloudignore
+.git/
+.github/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+*.json.key
+service-account*.json
+tests/
+eval/
+docs/
+scripts/
+audio-samples/
+spike_out/
+.idea/
+.vscode/

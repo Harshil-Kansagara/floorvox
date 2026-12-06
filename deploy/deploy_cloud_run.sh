@@ -3,6 +3,10 @@
 # Usage: bash deploy/deploy_cloud_run.sh   (uses the active gcloud project)
 # Override any value: LIVE_MODEL_LOCATION=us-central1 bash deploy/deploy_cloud_run.sh
 set -euo pipefail
+# Run from the project root wherever the script is started from: the build needs the Dockerfile,
+# and .env and .gcloudignore are read from there.
+cd "$(dirname "$0")/.."
+test -f Dockerfile || { echo "Dockerfile not found in $(pwd)"; exit 1; }
 PROJECT_ID=$(gcloud config get-value project)
 SERVICE=${SERVICE:-floorvox}
 REGION=${REGION:-asia-south1}                          # Cloud Run + Firestore
