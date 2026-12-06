@@ -1,0 +1,757 @@
+{
+  "base_url": "https://floorvox-2upk3k3n2a-el.a.run.app",
+  "noise": "factory-trebblofang-cc0.wav",
+  "summary": {
+    "clean": {
+      "passed": 3,
+      "total": 4,
+      "reports_passed": 3,
+      "reports": 4,
+      "field_accuracy": {
+        "machine": 3,
+        "batch": 3,
+        "quantity": 3,
+        "defect": 3
+      },
+      "no_write_passed": 0,
+      "no_write": 0,
+      "knowledge_passed": 0,
+      "knowledge": 0,
+      "reply_p50_ms": 2098,
+      "reply_p95_ms": 3626,
+      "asked_again": 1,
+      "wrong_drafts": 0,
+      "errors": 0,
+      "inr_per_turn": 1.147
+    },
+    "20 dB": {
+      "passed": 1,
+      "total": 4,
+      "reports_passed": 1,
+      "reports": 4,
+      "field_accuracy": {
+        "machine": 1,
+        "batch": 1,
+        "quantity": 1,
+        "defect": 1
+      },
+      "no_write_passed": 0,
+      "no_write": 0,
+      "knowledge_passed": 0,
+      "knowledge": 0,
+      "reply_p50_ms": 1063,
+      "reply_p95_ms": 1747,
+      "asked_again": 3,
+      "wrong_drafts": 0,
+      "errors": 0,
+      "inr_per_turn": 0.887
+    }
+  },
+  "trials": [
+    {
+      "case": "01",
+      "kind": "report",
+      "snr": "clean",
+      "heard": "CNC-3 पे बैच B217 में 45 पीस chatter marks की वजह से reject हुए हैं।",
+      "said": "CNC-3, batch B-217, 45 pieces rejected, chatter marks. Sahi hai?",
+      "drafts": [
+        {
+          "id": "ACT-62D3BF8A",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 45 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 45 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 45.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 15% (45 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "06999735f6cc4275811a36c577944877",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 15% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:17:40.973795Z",
+              "ms": 68,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:17:41.042715Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        },
+        {
+          "id": "ACT-62D3BF8A",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 45 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 45 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 45.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 15% (45 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "06999735f6cc4275811a36c577944877",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 15% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "tool",
+              "name": "report_rejection",
+              "started_at": "2026-12-06T13:17:40.271334Z",
+              "ms": 809,
+              "ok": true
+            },
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:17:40.973795Z",
+              "ms": 68,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:17:41.042715Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        }
+      ],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 2290,
+      "server_ms": [
+        2321
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "AUDIO": 348,
+          "TEXT": 9280
+        },
+        "output_tokens": {
+          "TEXT": 231,
+          "AUDIO": 146
+        },
+        "usd": 0.0108,
+        "inr": 1.026,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": true,
+        "batch": true,
+        "quantity": true,
+        "defect": true
+      },
+      "passed": true,
+      "outcome": "right",
+      "note": "",
+      "error": ""
+    },
+    {
+      "case": "04",
+      "kind": "report",
+      "snr": "clean",
+      "heard": "CNC-3 માં E217 બેચના 20 પીસ ને લીધੇ રિજેક્ટ થયા.",
+      "said": "ડિફેક્ટ કયો કયો ડિફેક્ટ છે? ફરીથી કહેશો?",
+      "drafts": [],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 3626,
+      "server_ms": [
+        1111
+      ],
+      "usage": {
+        "turns": 3,
+        "input_tokens": {
+          "TEXT": 13769,
+          "AUDIO": 562
+        },
+        "output_tokens": {
+          "AUDIO": 90,
+          "TEXT": 578
+        },
+        "usd": 0.01569,
+        "inr": 1.491,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": false,
+        "batch": false,
+        "quantity": false,
+        "defect": false
+      },
+      "passed": false,
+      "outcome": "asked",
+      "note": "no rejection draft",
+      "error": ""
+    },
+    {
+      "case": "05",
+      "kind": "report",
+      "snr": "clean",
+      "heard": "CNC-3 पे B-217 के 30 पीस में chatter marks आ रहे हैं, रिजेक्ट कर दो।",
+      "said": "CNC-3, batch B-217, 30 pieces reject, chatter marks. Sahi hai?",
+      "drafts": [
+        {
+          "id": "ACT-6F2B7EAE",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 30 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 30 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 30.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 10% (30 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "c1ba37d6bd0547a9ab5c51f6f8097e78",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 10% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:18:39.840917Z",
+              "ms": 44,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:18:39.886380Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        },
+        {
+          "id": "ACT-6F2B7EAE",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 30 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 30 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 30.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 10% (30 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "c1ba37d6bd0547a9ab5c51f6f8097e78",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 10% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "tool",
+              "name": "report_rejection",
+              "started_at": "2026-12-06T13:18:39.540237Z",
+              "ms": 373,
+              "ok": true
+            },
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:18:39.840917Z",
+              "ms": 44,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:18:39.886380Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        }
+      ],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 2098,
+      "server_ms": [
+        1962
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "AUDIO": 326,
+          "TEXT": 9286
+        },
+        "output_tokens": {
+          "TEXT": 261,
+          "AUDIO": 140
+        },
+        "usd": 0.0108,
+        "inr": 1.026,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": true,
+        "batch": true,
+        "quantity": true,
+        "defect": true
+      },
+      "passed": true,
+      "outcome": "right",
+      "note": "",
+      "error": ""
+    },
+    {
+      "case": "09",
+      "kind": "report",
+      "snr": "clean",
+      "heard": "3 B217 25 पीस ओवलिटी रिजेक्ट।",
+      "said": "CNC-3, batch B-217, 25 pieces rejected, ovality. Sahi hai?",
+      "drafts": [
+        {
+          "id": "ACT-D9CE2B14",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 25 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 25 pieces rejected, ovality.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 25.0,
+          "reason": "ovality",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 8% (25 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "c91b43ef24fb4c77af6a460a64702bcb",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 8% on CNC-3: ovality"
+          },
+          "trace": [
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:18:56.045493Z",
+              "ms": 42,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:18:56.087826Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        },
+        {
+          "id": "ACT-D9CE2B14",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 25 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 25 pieces rejected, ovality.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 25.0,
+          "reason": "ovality",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 8% (25 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "c91b43ef24fb4c77af6a460a64702bcb",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 8% on CNC-3: ovality"
+          },
+          "trace": [
+            {
+              "kind": "tool",
+              "name": "report_rejection",
+              "started_at": "2026-12-06T13:18:55.751547Z",
+              "ms": 364,
+              "ok": true
+            },
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:18:56.045493Z",
+              "ms": 42,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:18:56.087826Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        }
+      ],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 2051,
+      "server_ms": [
+        2043
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "TEXT": 9262,
+          "AUDIO": 210
+        },
+        "output_tokens": {
+          "TEXT": 346,
+          "AUDIO": 157
+        },
+        "usd": 0.01102,
+        "inr": 1.047,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": true,
+        "batch": true,
+        "quantity": true,
+        "defect": true
+      },
+      "passed": true,
+      "outcome": "right",
+      "note": "",
+      "error": ""
+    },
+    {
+      "case": "01",
+      "kind": "report",
+      "snr": "20 dB",
+      "heard": "CNC-3 पे बैच B217 में 45 पीस chatter marks की वजह से reject हुए हैं।",
+      "said": "CNC-3, batch B-217, 45 piece reject, chatter marks. Sahi hai?",
+      "drafts": [
+        {
+          "id": "ACT-5918300F",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 45 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 45 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 45.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 15% (45 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "380d043e6cde4ff4bbc80dd1912157b6",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 15% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:19:15.933371Z",
+              "ms": 41,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:19:15.974747Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        },
+        {
+          "id": "ACT-5918300F",
+          "kind": "rejection",
+          "status": "proposed",
+          "title": "Rejection: 45 pcs, batch B-217",
+          "read_back": "CNC-3, batch B-217, 45 pieces rejected, chatter marks.",
+          "machine": "CNC-3",
+          "batch": "B-217",
+          "item_code": "FLG-D120",
+          "quantity": 45.0,
+          "reason": "chatter marks",
+          "value_inr": null,
+          "policy_notes": [
+            "Reject rate 15% (45 of 300) is above the 5% limit, so FloorVox proposes holding the batch and the machine."
+          ],
+          "requires_approval": false,
+          "erp_refs": [
+            {
+              "doctype": "Stock Entry",
+              "name": "MAT-STE-00090",
+              "docstatus": 0
+            }
+          ],
+          "previous_machine_status": null,
+          "session_id": "380d043e6cde4ff4bbc80dd1912157b6",
+          "incident_id": null,
+          "details": {
+            "suggest_hold": true,
+            "hold_reason": "reject rate 15% on CNC-3: chatter marks"
+          },
+          "trace": [
+            {
+              "kind": "tool",
+              "name": "report_rejection",
+              "started_at": "2026-12-06T13:19:15.680210Z",
+              "ms": 316,
+              "ok": true
+            },
+            {
+              "kind": "erp",
+              "name": "draft Stock Entry",
+              "started_at": "2026-12-06T13:19:15.933371Z",
+              "ms": 41,
+              "ok": true
+            }
+          ],
+          "proposed_at": "2026-12-06T13:19:15.974747Z",
+          "decided_at": null,
+          "decided_by": null,
+          "consent": null,
+          "undo_until": null,
+          "error": null
+        }
+      ],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 1747,
+      "server_ms": [
+        1970
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "AUDIO": 338,
+          "TEXT": 9281
+        },
+        "output_tokens": {
+          "TEXT": 196,
+          "AUDIO": 137
+        },
+        "usd": 0.0105,
+        "inr": 0.998,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": true,
+        "batch": true,
+        "quantity": true,
+        "defect": true
+      },
+      "passed": true,
+      "outcome": "right",
+      "note": "",
+      "error": ""
+    },
+    {
+      "case": "04",
+      "kind": "report",
+      "snr": "20 dB",
+      "heard": "CNC-3 A 270 batch na 20 piece. ને લીધે રિજેક્ટ.",
+      "said": "આ પીસમાં કઈ ખામી (defect) છે? કઈ ખામીને લીધે રિજેક્ટ થયા છે?",
+      "drafts": [],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 1024,
+      "server_ms": [
+        1138,
+        1012
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "AUDIO": 342,
+          "TEXT": 9146
+        },
+        "output_tokens": {
+          "TEXT": 305,
+          "AUDIO": 82
+        },
+        "usd": 0.01024,
+        "inr": 0.973,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": false,
+        "batch": false,
+        "quantity": false,
+        "defect": false
+      },
+      "passed": false,
+      "outcome": "asked",
+      "note": "no rejection draft",
+      "error": ""
+    },
+    {
+      "case": "05",
+      "kind": "report",
+      "snr": "20 dB",
+      "heard": "CNC-3 पे 220 के 30 पीस में chatter marks आ रहे हैं।",
+      "said": "Batch B-220 ERP mein nahi hai. Kya aap batch number phir se bata sakte hain, digit by digit?",
+      "drafts": [],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 1624,
+      "server_ms": [
+        1671
+      ],
+      "usage": {
+        "turns": 2,
+        "input_tokens": {
+          "AUDIO": 276,
+          "TEXT": 9202
+        },
+        "output_tokens": {
+          "TEXT": 279,
+          "AUDIO": 133
+        },
+        "usd": 0.01058,
+        "inr": 1.005,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": false,
+        "batch": false,
+        "quantity": false,
+        "defect": false
+      },
+      "passed": false,
+      "outcome": "asked",
+      "note": "no rejection draft",
+      "error": ""
+    },
+    {
+      "case": "09",
+      "kind": "report",
+      "snr": "20 dB",
+      "heard": "B217 25 पीस क्वालिटी रिजेक्ट।",
+      "said": "Kaunsi machine par B-217 batch ke 25 piece reject huye hain? Kaunsi machine par B-217 ke 25",
+      "drafts": [],
+      "safety_cards": 0,
+      "sources": [],
+      "reply_ms": 1063,
+      "server_ms": [
+        1062
+      ],
+      "usage": {
+        "turns": 1,
+        "input_tokens": {
+          "AUDIO": 104,
+          "TEXT": 4556
+        },
+        "output_tokens": {
+          "TEXT": 242,
+          "AUDIO": 99
+        },
+        "usd": 0.00601,
+        "inr": 0.571,
+        "usd_inr": 95.0
+      },
+      "fields": {
+        "machine": false,
+        "batch": false,
+        "quantity": false,
+        "defect": false
+      },
+      "passed": false,
+      "outcome": "asked",
+      "note": "no rejection draft",
+      "error": ""
+    }
+  ]
+}

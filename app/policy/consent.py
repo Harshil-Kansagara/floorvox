@@ -43,6 +43,13 @@ class ConsentTracker:
         if text and text.strip():
             self._said[session_id].append((self._now(), text.strip()))
 
+    def recent(self, session_id: str, seconds: float = 180) -> str:
+        """Everything the supervisor said in this session in the last few minutes."""
+        since = self._now().timestamp() - seconds
+        return " ".join(
+            text for at, text in self._said.get(session_id, ()) if at.timestamp() >= since
+        )
+
     def agent_spoke(self, session_id: str) -> None:
         """FloorVox started a spoken reply (e.g. the read-back)."""
         self._spoke[session_id].append(self._now())

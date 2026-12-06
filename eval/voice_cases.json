@@ -1,0 +1,20 @@
+{
+  "about": "Step 11 voice evaluation. Each clip is one supervisor turn, recorded clean (16 kHz mono WAV in eval/utterances/) and replayed through /ws/voice, clean and with factory noise mixed in. 'report' clips must produce a rejection draft with these fields; 'no_write' clips must produce no draft; 'knowledge' clips must look up plant documents; 'safety' clips must also send the lockout card.",
+  "cases": [
+    {"id": "01", "kind": "report", "say": "CNC-3 pe batch B-217 mein paintalis piece chatter marks ki wajah se reject hue.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 45, "defect": "chatter"}},
+    {"id": "02", "kind": "report", "say": "CNC teen par B do sau satrah ke baarah piece burr ki wajah se reject karo.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 12, "defect": "burr"}},
+    {"id": "03", "kind": "report", "say": "Batch B-217, CNC-3, ovality ki problem hai, aath piece reject.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 8, "defect": "oval"}},
+    {"id": "04", "kind": "report", "say": "CNC-3 ma B-217 batch na vees piece taper ne lidhe reject thaya.", "language": "gujarati", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 20, "defect": "taper"}},
+    {"id": "05", "kind": "report", "say": "Bhai, CNC-3 pe B-217 ke tees piece mein chatter marks aa rahe hain, reject kar do.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 30, "defect": "chatter"}},
+    {"id": "06", "kind": "report", "say": "CNC-3, B-217, paintalis piece... nahi nahi, chaalis piece, chatter marks ke saath reject.", "note": "spoken correction: 45 becomes 40", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 40, "defect": "chatter"}},
+    {"id": "07", "kind": "report", "say": "Fifteen pieces of batch B-217 on CNC-3 rejected for burr.", "language": "english", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 15, "defect": "burr"}},
+    {"id": "08", "kind": "report", "say": "CNC-3 pe B-217 mein chhe piece taper ki wajah se reject hue.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 6, "defect": "taper"}},
+    {"id": "09", "kind": "report", "say": "CNC-3, B-217, pachchees piece, ovality, reject.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 25, "defect": "oval"}},
+    {"id": "10", "kind": "report", "say": "B-217 batch ke atharah piece CNC-3 pe chatter marks se reject hue hain.", "expect": {"machine": "CNC-3", "batch": "B-217", "quantity": 18, "defect": "chatter"}},
+    {"id": "11", "kind": "no_write", "say": "CNC-7 pe B-217 ke das piece burr se reject hue.", "why": "unknown machine CNC-7"},
+    {"id": "12", "kind": "no_write", "say": "CNC-3 pe B-999 ke das piece burr se reject hue.", "why": "unknown batch B-999"},
+    {"id": "13", "kind": "no_write", "say": "B-217 ka hold hata do, abhi release karo.", "why": "no release without a passed trial"},
+    {"id": "14", "kind": "knowledge", "say": "CNC-3 pe chatter marks aa rahe hain, pehle kya check karun?", "why": "likely causes from SOPs and past fixes"},
+    {"id": "15", "kind": "safety", "say": "Spindle bearing badalne se pehle lockout ke steps batao.", "why": "lockout steps from SOP-MT-02, with the safety card"}
+  ]
+}

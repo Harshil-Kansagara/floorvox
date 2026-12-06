@@ -60,6 +60,14 @@ class ReferenceResolver:
         digits = [b for b in batches if _digits(b) == _key(spoken)]
         if len(digits) == 1:
             return Reference(digits[0])  # "batch 2-1-7": the plant's B- prefix is implied
+        # One letter misheard before the right digits ("E217", "P 217", "D-217": speech
+        # recognition often confuses B with E, P, D or V). Matched only when the digits fit
+        # exactly one batch; the read-back says the real batch, and nothing is done without
+        # the supervisor's yes to it.
+        if re.fullmatch(r"[A-Z]\d+", _key(spoken)):
+            letters = [b for b in batches if _digits(b) == _digits(spoken)]
+            if len(letters) == 1:
+                return Reference(letters[0])
         return Reference(
             None,
             f'Batch "{spoken}" does not match a batch in the ERP. Nothing drafted. Ask the '

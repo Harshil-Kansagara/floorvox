@@ -263,3 +263,16 @@ async def test_a_failed_background_undo_leaves_the_action_committed() -> None:
     assert "linked documents" in after.error
     incident = await incidents.open_for_machine("CNC-3")
     assert incident.status.value == "reported"  # the incident never saw the failed undo
+
+
+async def test_a_batch_with_one_misheard_letter_resolves_to_the_only_batch_with_its_digits() -> (
+    None
+):
+    from app.actions.references import ReferenceResolver
+    from app.erp.memory import InMemoryErpGateway
+
+    resolver = ReferenceResolver(InMemoryErpGateway())
+    for spoken in ("E217", "P 217", "D-217"):
+        assert (await resolver.batch(spoken)).value == "B-217"
+    assert (await resolver.batch("B270")).value is None  # other digits: ask again
+    assert (await resolver.batch("EE217")).value is None  # more than one letter: ask again

@@ -14,4 +14,9 @@ eval/results/*.csv
 .idea/
 .vscode/
 spike_out/
+
+# Personal voice recordings used with the platform check
 audio-samples/
+
+# Personal voice clips for the Step 11 evaluation (the harness needs them locally only)
+eval/utterances/*.wav

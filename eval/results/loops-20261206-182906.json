@@ -1,0 +1,538 @@
+{
+  "base_url": "https://floorvox-2upk3k3n2a-el.a.run.app",
+  "summary": {
+    "loops": 10,
+    "passed": 8,
+    "consent_logged": 10,
+    "erp_submitted": 10,
+    "median_seconds_passed": 114.7,
+    "inr_total": 147.74,
+    "inr_per_closed_incident": 18.47,
+    "usd_inr": 95.0
+  },
+  "runs": [
+    {
+      "loop": 1,
+      "session_id": "4a6c7e64bef04e98b5376f6839213771",
+      "incident_id": "INC-686111",
+      "incident_status": "on_hold",
+      "committed": [
+        "hold",
+        "rejection"
+      ],
+      "yes_sent": 2,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": false,
+      "seconds": 63.7,
+      "usage": {
+        "turns": 12,
+        "input_tokens": {
+          "TEXT": 62113,
+          "AUDIO": 5369
+        },
+        "output_tokens": {
+          "TEXT": 1569,
+          "AUDIO": 1130
+        },
+        "usd": 0.08331,
+        "inr": 7.915,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< CNC-3, batch  B-217,  20 pieces  rejected,  chatter marks.  Sahi hai? CNC-3, batch B-217, 20 pieces rejected, chatter marks. Sahi hai? SOP-QA-07 §3  ke hisaab  se, sabse likely  cause worn  ya chipped insert  hai. Pehle isse check  karein. SOP-QA-07 §3 ke hisaab se, sabse likely cause worn ya chipped insert hai. Pehle isse check karein.",
+        "> haan",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< ess: 10 trial pieces, zero defect allowed. Sahi hai? Reject rate limit  se zyada hone  ke karan, batch B-217  ko hold par  aur CNC-3  ko stop karna padega.  Hold  batch B-217  (280 pieces  to quarantine)  and stop CNC-3.  Sahi  hai? Reject rate limit se zyada hone ke karan, batch B-217 ko hold par aur CNC-3 ko stop karna padega. Hold batch B-217 (280 pieces to quarantine) and stop CNC-3. Sahi hai?",
+        "> haan",
+        "< Batch B-217 hold  par hai  aur CNC-3  ruk gayi hai. Batch B-217 hold par hai aur CNC-3 ruk gayi hai.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< Fix on CNC-3:  change spindle  bearing. Success:  10 trial pieces,  zero defect  allowed. Sahi hai? Fix on CNC-3: change spindle bearing. Success: 10 trial pieces, zero defect allowed. Sahi hai?"
+      ],
+      "note": "missing fix, verification, release",
+      "error": ""
+    },
+    {
+      "loop": 2,
+      "session_id": "55bd1fcc0d46451bac67e6f4985f1f18",
+      "incident_id": "INC-686111",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 3,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": false,
+      "seconds": 100.8,
+      "usage": {
+        "turns": 14,
+        "input_tokens": {
+          "TEXT": 77164,
+          "AUDIO": 12462
+        },
+        "output_tokens": {
+          "TEXT": 2057,
+          "AUDIO": 2045
+        },
+        "usd": 0.12906,
+        "inr": 12.26,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< Yeh report 18:11 par  pehle hi log  ho chuki hai. Wahi  report hai ya  naye piece hain? Yeh report 18:11 par pehle hi log ho chuki hai. Wahi report hai ya naye piece hain?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< SOP-QA-07 §5  ke hisab  se, zyada cutting  speed ya kam feed  ki wajah se chatter marks  aa sakte hain. SOP-QA-07 §5 ke hisab se, zyada cutting speed ya kam feed ki wajah se chatter marks aa sakte hain.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< CNC-3 par spindle  bearing replace  karna hai. 10 piece  ka trial, 0 defect  allowed. Sahi  hai? CNC-3 par spindle bearing replace karna hai. 10 piece ka trial, 0 defect allowed. Sahi hai?",
+        "> haan",
+        "<  that can fall.  6. Try  to start the machine  from the control to confirm  it does not respond.  Return the control  to off. 1. Check  that tools are removed,  guards are refitted  and everyone is clear  of the machine. 2. Each  person removes  only their own lock  and tag. 3. Switch  on the main isolator  and tell the operator  and supervisor  that the machine is back.  Trial ka result  bataiye.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< tted and everyone is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator and supervisor that the machine is back. Trial ka result bataiye. Trial on CNC-3  after replace  spindle bearing:  0 of 10 pieces  with chatter marks. Sahi  hai? Trial on CNC-3 after replace spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix ka trial  successful raha  aur incident closed hai.  Batch B-217  ko release  kar rahe hain aur CNC-3  restart  kar rahe hain. Sahi hai? Fix ka trial successful raha aur incident closed hai. Batch B-217 ko release kar rahe hain aur CNC-3 restart kar rahe hain. Sahi hai?",
+        "> haan",
+        "< Batch B-217  release  ho gayi, CNC-3  chalu hai. Batch B-217 release ho gayi, CNC-3 chalu hai."
+      ],
+      "note": "missing rejection",
+      "error": ""
+    },
+    {
+      "loop": 3,
+      "session_id": "7c7af5eee78a49ba8d26a7fb53b7d337",
+      "incident_id": "INC-26EB97",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 114.7,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101456,
+          "AUDIO": 17168
+        },
+        "output_tokens": {
+          "TEXT": 2376,
+          "AUDIO": 2247
+        },
+        "usd": 0.16525,
+        "inr": 15.699,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217, 20  pieces rejected,  chatter marks.  Sahi hai? CNC-3, batch B-217, 20 pieces rejected, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject rate limit se  zyada hai, isliye  batch B-217  ko quarantine  aur CNC-3  ko stop karna  padega. Sahi hai? Reject rate limit se zyada hai, isliye batch B-217 ko quarantine aur CNC-3 ko stop karna padega. Sahi hai?",
+        "> haan",
+        "< Ab fix kya  karna hai? Ab fix kya karna hai?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on  CNC-3: change  spindle bearing. Success:  10  trial pieces, at  most 0 with chatter  marks. Sahi hai? Fix on CNC-3: change spindle bearing. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai? To confirm, please lock  out the machine  per SOP-MT-02  §2  before starting  work. To confirm, please lock out the machine per SOP-MT-02 §2 before starting work.",
+        "> haan",
+        "< t that can  fall. 6. Try  to start the machine from  the control to confirm  it does not respond.  Return the control  to off. 1. Check  that tools  are removed,  guards are refitted and everyone  is clear of the machine.  2. Each  person removes only  their own lock and tag.  3. Switch  on the main isolator  and tell the operator  and supervisor that the  machine is back.  Report the trial result",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< and everyone is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator and supervisor that the machine is back. Report the trial result please. Trial on  CNC-3 after  change spindle bearing:  0 of 10 pieces  with chatter marks.  Sahi hai? Trial on CNC-3 after change spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix successful hai,  isliye batch  B-217  release aur CNC-3  restart ho raha  hai. Sahi hai? Fix successful hai, isliye batch B-217 release aur CNC-3 restart ho raha hai. Sahi hai?",
+        "> haan",
+        "< Done. Done."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 4,
+      "session_id": "f6a4ec2db1094f11ac163ec81451f73d",
+      "incident_id": "INC-6AFBD1",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 134.8,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101818,
+          "AUDIO": 20837
+        },
+        "output_tokens": {
+          "TEXT": 2591,
+          "AUDIO": 2761
+        },
+        "usd": 0.18367,
+        "inr": 17.448,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217,  20 piece  reject, chatter  marks. Sahi  hai? CNC-3, batch B-217, 20 piece reject, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject limit se  zyada hone  ki wajah se, batch  B-217  ko hold aur CNC-3  ko stop  karna padega. Hold  batch  B-217  (240 pieces  to quarantine)  and stop CNC-3.  Sahi hai? Reject limit se zyada hone ki wajah se, batch B-217 ko hold aur CNC-3 ko stop karna padega. Hold batch B-217 (240 pieces to quarantine) and stop CNC-3. Sahi hai?",
+        "> haan",
+        "< Batch B-217  hold aur  CNC-3  stop ho gaya hai. Ab  fix kya hoga? Batch B-217 hold aur CNC-3 stop ho gaya hai. Ab fix kya hoga?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta  hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "<  trial pieces, at  most 0 with chatter  marks. Sahi  hai? Fix on CNC-3: Replace spindle bearing. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai? SOP-QA-07 §7  ke hisaab  se, spindle bearing  play ka sabse zyada  chance hai. Dusra  option worn ya chipped  insert hai. SOP-QA-07 §7 ke hisaab se, spindle bearing play ka sabse zyada chance hai. Dusra option worn ya chipped insert hai.",
+        "> haan",
+        "< an fall.  6. Try  to start the machine from  the control to confirm  it does not respond.  Return the control  to off. 1. Check  that tools are removed,  guards are refitted  and everyone is clear  of the machine. 2. Each  person removes  only their own lock  and tag. 3. Switch  on the main isolator  and tell the operator  and supervisor  that the machine is back.  Please report the trial  result.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "<  everyone is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator and supervisor that the machine is back. Please report the trial result. Trial on  CNC-3 after  Replace spindle  bearing: 0  of 10 pieces with chatter  marks. Sahi  hai? Trial on CNC-3 after Replace spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass hone ki wajah  se, ab batch B-217  ko release  aur CNC-3  ko restart karna padega.  Release  batch B-217  (240  pieces back to Finished  Goods) and restart  CNC-3. Sahi  hai? Fix pass hone ki wajah se, ab batch B-217 ko release aur CNC-3 ko restart karna padega. Release batch B-217 (240 pieces back to Finished Goods) and restart CNC-3. Sahi hai?",
+        "> haan",
+        "< Batch B-217 release  aur CNC-3  restart ho gaya  hai. Batch B-217 release aur CNC-3 restart ho gaya hai."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 5,
+      "session_id": "6120dcf80b7d4cbb9131fae50d7b4ad8",
+      "incident_id": "INC-99CBB4",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 114.1,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101351,
+          "AUDIO": 17428
+        },
+        "output_tokens": {
+          "TEXT": 2655,
+          "AUDIO": 2203
+        },
+        "usd": 0.16668,
+        "inr": 15.835,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217, 20  piece reject,  chatter marks.  Sahi hai? CNC-3, batch B-217, 20 piece reject, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject rate limit  se zyada hai,  isliye batch B-217  ko hold  aur CNC-3  ko stop karna padega.  Hold batch  B-217,  220  piece quarantine,  aur CNC-3  stop. Sahi hai? Reject rate limit se zyada hai, isliye batch B-217 ko hold aur CNC-3 ko stop karna padega. Hold batch B-217, 220 piece quarantine, aur CNC-3 stop. Sahi hai?",
+        "> haan",
+        "< Kaam ho gaya. Ab  fix kya kar rahe  hain? Kaam ho gaya. Ab fix kya kar rahe hain?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta  hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< CNC-3 ka fix:  spindle bearing badalna.  10  piece ka trial, zero  defect allowed.  Sahi hai? CNC-3 ka fix: spindle bearing badalna. 10 piece ka trial, zero defect allowed. Sahi hai?",
+        "> haan",
+        "< ase stored  energy: let the spindle  come to a full  stop, release  hydraulic and pneumatic  pressure, and  support or lower any  part that can fall.  6. Try to start  the machine from the control  to confirm it does  not respond. Return  the control to off.  1.  Check that tools  are removed, guards  are refitted  and everyone is clear of the  machine. 2.  Each person removes  only their own lock",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< ne from the control to confirm it does not respond. Return the control to off. 1. Check that tools are removed, guards are refitted and everyone is clear of the machine. 2. Each person removes only their own lock Trial on CNC-3  after replace spindle  bearing: 0  of 10  pieces with chatter  marks. Sahi  hai? Trial on CNC-3 after replace spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass ho gaya  hai, ab batch  B-217  release aur CNC-3  restart,  sahi hai? Fix pass ho gaya hai, ab batch B-217 release aur CNC-3 restart, sahi hai?",
+        "> haan",
+        "< Done. Done."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 6,
+      "session_id": "3af62dce29764313bd360e7ef167d0e4",
+      "incident_id": "INC-FD2FB5",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 111.9,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101284,
+          "AUDIO": 16541
+        },
+        "output_tokens": {
+          "TEXT": 2194,
+          "AUDIO": 2160
+        },
+        "usd": 0.16138,
+        "inr": 15.331,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217,  20 pieces rejected,  chatter  marks. Sahi  hai? CNC-3, batch B-217, 20 pieces rejected, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject rate limit se  zyada hai, isliye  batch B-217  (200  pieces to quarantine)  hold aur  CNC-3 stop  kar rahe hain. Sahi  hai? Reject rate limit se zyada hai, isliye batch B-217 (200 pieces to quarantine) hold aur CNC-3 stop kar rahe hain. Sahi hai?",
+        "> haan",
+        "< Fix kya plan  kiya hai? Fix kya plan kiya hai?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on  CNC-3: change  spindle bearing.  Success: 10  trial pieces, at  most 0 with  chatter marks. Sahi  hai? Fix on CNC-3: change spindle bearing. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai?",
+        "> haan",
+        "<  support  or lower any part  that can fall. 6. Try  to start the machine  from the control to confirm  it does not respond.  Return the control  to off. 1. Check  that tools  are removed, guards  are refitted and everyone  is clear of the machine.  2. Each  person removes only their  own lock and tag. 3. Switch  on the main  isolator and tell the operator  and supervisor  that the machine is back.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< re removed, guards are refitted and everyone is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator and supervisor that the machine is back. Trial on  CNC-3 after  change spindle bearing:  0 of 10  pieces with chatter  marks. Sahi hai? Trial on CNC-3 after change spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass ho gaya  hai, isliye batch  B-217  release aur CNC-3  restart  kar rahe hain. Sahi  hai? Fix pass ho gaya hai, isliye batch B-217 release aur CNC-3 restart kar rahe hain. Sahi hai?",
+        "> haan",
+        "< Done. Done."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 7,
+      "session_id": "8301109285484db3879fc30f26c57d8f",
+      "incident_id": "INC-451AEC",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 112.1,
+      "usage": {
+        "turns": 19,
+        "input_tokens": {
+          "TEXT": 107672,
+          "AUDIO": 16930
+        },
+        "output_tokens": {
+          "TEXT": 2578,
+          "AUDIO": 2158
+        },
+        "usd": 0.16904,
+        "inr": 16.059,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217, 20  pieces rejected,  chatter marks.  Sahi hai? CNC-3, batch B-217, 20 pieces rejected, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject rate limit se  zyada hai, isliye  batch B-217  ko hold  karke CNC-3  ko stop kar rahe  hain. Sahi hai? Reject rate limit se zyada hai, isliye batch B-217 ko hold karke CNC-3 ko stop kar rahe hain. Sahi hai?",
+        "> haan",
+        "< Done. Fix  kya rahega? Done. Fix kya rahega?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on CNC-3:  change the spindle  bearing. Success:  10 trial  pieces, at most  0 with chatter  marks. Sahi hai? Fix on CNC-3: change the spindle bearing. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai?",
+        "> haan",
+        "<  any part that can fall. 6. Try to start the machine from the control to confirm it does not respond. Return the control to off. Now, report the trial result once finished. I am waiting for  the trial result. Please  let me know how many  pieces were run and  how many defects were found. I am waiting for the trial result. Please let me know how many pieces were run and how many defects were found.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< Trial on  CNC-3 after  change the spindle bearing:  0 of  10 pieces with chatter  marks. Sahi hai? Trial on CNC-3 after change the spindle bearing: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass ho gaya  hai, isliye batch  B-217  ko release aur CNC-3  ko restart  kar rahe hain. Sahi hai? Fix pass ho gaya hai, isliye batch B-217 ko release aur CNC-3 ko restart kar rahe hain. Sahi hai?",
+        "> haan",
+        "< Done. Batch  B-217  release ho gayi hai aur CNC-3  restart  ho gayi hai. Done. Batch B-217 release ho gayi hai aur CNC-3 restart ho gayi hai."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 8,
+      "session_id": "253c0e5c3e1c47f8802c058cc75debd7",
+      "incident_id": "INC-E0E613",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 118.7,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101413,
+          "AUDIO": 17663
+        },
+        "output_tokens": {
+          "TEXT": 2510,
+          "AUDIO": 2366
+        },
+        "usd": 0.16874,
+        "inr": 16.03,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217, 20  piece reject, chatter  marks. Limit  se zyada reject  hone par hold propose  hoga. Sahi hai? CNC-3, batch B-217, 20 piece reject, chatter marks. Limit se zyada reject hone par hold propose hoga. Sahi hai?",
+        "> haan",
+        "< Reject rate limit  se zyada hai.  Hold batch B-217  (160  pieces to quarantine)  and stop CNC-3.  Sahi  hai? Reject rate limit se zyada hai. Hold batch B-217 (160 pieces to quarantine) and stop CNC-3. Sahi hai?",
+        "> haan",
+        "< Fix kya  karenge? Fix kya karenge?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta  hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on  CNC-3: Change  spindle bearing. Success:  10 trial  pieces, at most  0 with chatter marks.  Sahi hai? Fix on CNC-3: Change spindle bearing. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai? Shuru karne se  pehle, SOP-MT-02  §2 ke hisaab se  machine lock out  zaroor karein. Shuru karne se pehle, SOP-MT-02 §2 ke hisaab se machine lock out zaroor karein.",
+        "> haan",
+        "<  hydraulic  and pneumatic pressure,  and support  or lower any part  that can fall. 6.  Try to start  the machine from the  control to confirm  it does not respond.  Return the control  to off. 1.  Check that tools  are removed,  guards are refitted  and everyone is clear  of the machine. 2.  Each person  removes only their own  lock and tag. 3.  Switch  on the main isolator  and tell the operator",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "<  Check that tools are removed, guards are refitted and everyone is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator Trial on  CNC-3, spindle  bearing badalne ke baad:  10 mein se zero  piece mein chatter marks.  Sahi hai? Trial on CNC-3, spindle bearing badalne ke baad: 10 mein se zero piece mein chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass ho gaya  hai. Release batch  B-217  (160 pieces back to Finished  Goods) and restart  CNC-3.  Sahi hai? Fix pass ho gaya hai. Release batch B-217 (160 pieces back to Finished Goods) and restart CNC-3. Sahi hai?",
+        "> haan",
+        "< Batch B-217 release  ho gayi,  aur CNC-3  chalu hai. Batch B-217 release ho gayi, aur CNC-3 chalu hai."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 9,
+      "session_id": "1d81b684b36546069abaa194c0cb013e",
+      "incident_id": "INC-BB6638",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 108.1,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101628,
+          "AUDIO": 16215
+        },
+        "output_tokens": {
+          "TEXT": 2210,
+          "AUDIO": 2070
+        },
+        "usd": 0.15965,
+        "inr": 15.167,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217,  20 piece  reject, chatter marks.  Sahi hai? CNC-3, batch B-217, 20 piece reject, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject limit cross  hone ki wajah  se hold draft hua hai.  Hold batch  B-217  (140 pieces  to quarantine  and stop CNC-3).  Sahi hai? Reject limit cross hone ki wajah se hold draft hua hai. Hold batch B-217 (140 pieces to quarantine and stop CNC-3). Sahi hai?",
+        "> haan",
+        "< Aab fix  kya karenge? Aab fix kya karenge?",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on  CNC-3: Spindle  bearing badal dete hain.  Success:  10 trial pieces,  at most 0 with  chatter marks. Sahi  hai? Fix on CNC-3: Spindle bearing badal dete hain. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai?",
+        "> haan",
+        "< ock and a signed tag on the isolator. Each person working on the machine fits their own lock. 5. Release stored energy: let the spindle come to a full stop, release hydraulic and pneumatic pressure, and support or lower any part that can fall. 6. Try to start the machine from the control to confirm it does not respond. Return the control to off. Ab trial  result batayein. Ab trial result batayein.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "< Trial on CNC-3  after Spindle  bearing badal dete  hain: 0 of 10  pieces with chatter marks.  Sahi hai? Trial on CNC-3 after Spindle bearing badal dete hain: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass hone ke  baad batch B-217  release ho raha hai.  (Release batch  B-217,  140 pieces back to Finished  Goods, and restart  CNC-3).  Sahi hai? Fix pass hone ke baad batch B-217 release ho raha hai. (Release batch B-217, 140 pieces back to Finished Goods, and restart CNC-3). Sahi hai?",
+        "> haan",
+        "< Done. Done."
+      ],
+      "note": "",
+      "error": ""
+    },
+    {
+      "loop": 10,
+      "session_id": "7fb58d0029b94401ad4966561c82ba8f",
+      "incident_id": "INC-1D8296",
+      "incident_status": "closed",
+      "committed": [
+        "fix",
+        "hold",
+        "rejection",
+        "release",
+        "verification"
+      ],
+      "yes_sent": 5,
+      "consent_logged": true,
+      "erp_submitted": true,
+      "passed": true,
+      "seconds": 116.7,
+      "usage": {
+        "turns": 18,
+        "input_tokens": {
+          "TEXT": 101928,
+          "AUDIO": 17521
+        },
+        "output_tokens": {
+          "TEXT": 2599,
+          "AUDIO": 2303
+        },
+        "usd": 0.16834,
+        "inr": 15.992,
+        "usd_inr": 95.0
+      },
+      "transcript": [
+        "> CNC-3 pe batch B-217 mein 20 piece chatter marks ki wajah se reject hue.",
+        "< CNC-3, batch  B-217,  20 piece reject,  chatter marks.  Sahi  hai? CNC-3, batch B-217, 20 piece reject, chatter marks. Sahi hai?",
+        "> haan",
+        "< Reject rate limit se  zyada hai, isliye  batch B-217  ko quarantine  mein move karke CNC-3  ko stop  karna padega. Hold  batch B-217  (120 pieces  to quarantine)  and stop CNC-3.  Sahi hai? Reject rate limit se zyada hai, isliye batch B-217 ko quarantine mein move karke CNC-3 ko stop karna padega. Hold batch B-217 (120 pieces to quarantine) and stop CNC-3. Sahi hai?",
+        "> haan",
+        "< Ab fix  kya karenge?  --- Ab fix kya karenge? ---",
+        "> Chatter marks ka sabse likely cause kya hai?",
+        "< Ek second, SOP  check karta hoon. Ek second, SOP check karta hoon.",
+        "> Spindle bearing badal dete hain. Das piece ka trial, zero defect allowed.",
+        "< Fix on CNC-3:  spindle bearing  badal dena. Success:  10 trial  pieces, at most  0 with chatter marks.  Sahi hai? Fix on CNC-3: spindle bearing badal dena. Success: 10 trial pieces, at most 0 with chatter marks. Sahi hai?",
+        "> haan",
+        "<  fall. 6. Try  to start the machine from the control  to confirm  it does not respond.  Return the control  to off. 1. Check  that tools are removed,  guards are refitted  and everyone is clear of the  machine. 2. Each  person removes  only their own lock  and tag. 3. Switch  on the main isolator  and tell the operator and supervisor  that the machine  is back.  Ab, trial ka result  report kijiye.",
+        "> Trial ho gaya, das piece mein se zero defective.",
+        "<  is clear of the machine. 2. Each person removes only their own lock and tag. 3. Switch on the main isolator and tell the operator and supervisor that the machine is back. Ab, trial ka result report kijiye. Trial on CNC-3  after spindle  bearing badal  dena: 0 of 10  pieces with chatter  marks. Sahi  hai? Trial on CNC-3 after spindle bearing badal dena: 0 of 10 pieces with chatter marks. Sahi hai?",
+        "> haan",
+        "< Fix pass ho gaya  hai, isliye batch  ko release karke machine  start kar denge. Release  batch B-217  (120 pieces  back to Finished Goods)  and restart CNC-3.  Sahi hai? Fix pass ho gaya hai, isliye batch ko release karke machine start kar denge. Release batch B-217 (120 pieces back to Finished Goods) and restart CNC-3. Sahi hai?",
+        "> haan",
+        "< Done. Done."
+      ],
+      "note": "",
+      "error": ""
+    }
+  ]
+}

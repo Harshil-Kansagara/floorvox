@@ -32,3 +32,9 @@ def test_batch_numbers_are_not_in_the_speech_vocabulary() -> None:
     from app.voice.live_config import SHOP_FLOOR_VOCABULARY
 
     assert not [term for term in SHOP_FLOOR_VOCABULARY if re.fullmatch(r"B-?\d+", term)]
+
+
+def test_prompt_never_fills_a_missing_value_and_ends_on_the_read_back() -> None:
+    prompt = PromptLibrary().load("floor_agent")
+    assert "Never fill in a value the supervisor did not say" in prompt
+    assert "end your turn with that question" in prompt

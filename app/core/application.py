@@ -95,7 +95,12 @@ class FloorVoxApplication:
         corpus = KnowledgeCorpus.from_folder()
         safety = SafetyBriefing(corpus, self.incidents)
         toolkit = PlantToolkit(
-            self.desk, self.erp, consent, self.incidents, before_work=safety.before_work
+            self.desk,
+            self.erp,
+            consent,
+            self.incidents,
+            before_work=safety.before_work,
+            heard_wait_s=2.0,  # the report's transcript can land just after the tool call
         )
         self.knowledge = KnowledgeSearchFactory(settings, corpus).build()
         self.knowledge_log = KnowledgeLog()

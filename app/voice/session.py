@@ -1,3 +1,15 @@
+"""One supervisor's voice conversation: bridges the browser WebSocket and the live agent.
+
+Browser -> server: binary frames of 16 kHz PCM16 mic audio, or JSON control messages
+    {"type": "text", "text": "..."}   typed input (fallback when it is too loud to speak)
+    {"type": "audio_end"}             the mic was switched off
+Server -> browser: binary frames of 24 kHz PCM16 reply audio, or JSON events
+    ready, heard, said, latency, interrupted, turn_complete, go_away, error, session_end,
+    action (a proposal or decision for this session, for the confirmation card),
+    safety (safety steps from the plant's SOPs, shown in full on the screen),
+    usage (Gemini's token counts for a turn, for the cost in the evaluation)
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -127,6 +139,8 @@ class VoiceSession:
         if event.voice_activity:
             self._on_voice_activity(event.voice_activity)
         if event.input_transcription and event.input_transcription.text:
+            # Gemini 3.x sends one finished transcript per utterance; older models send pieces
+            # and then the whole. Both go to the consent check (a repeat changes nothing).
             self._consent.heard(self.session_id, event.input_transcription.text)
             await self._send_transcript("heard", event.input_transcription)
         # Reply audio goes out before its transcript: the ear is waiting, the screen is not.
@@ -150,6 +164,8 @@ class VoiceSession:
             await self._ws.send_json({"type": "turn_complete"})
         if event.go_away:
             await self._ws.send_json({"type": "go_away"})
+        if event.usage_metadata:
+            await self._ws.send_json({"type": "usage", **usage_counts(event.usage_metadata)})
 
     def _on_voice_activity(self, activity: types.VoiceActivity) -> None:
         kind = activity.voice_activity_type
@@ -221,3 +237,24 @@ class VoiceSession:
     async def _safe_send(self, payload: dict) -> None:
         with contextlib.suppress(Exception):  # the browser may already be gone
             await self._ws.send_json(payload)
+
+
+def usage_counts(usage: types.GenerateContentResponseUsageMetadata) -> dict:
+    """Token counts Gemini reports for a turn, split by modality (audio and text are priced
+    differently). Billed per turn, so the evaluation sums them to cost a call."""
+
+    def by_modality(details) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for item in details or []:
+            name = getattr(item.modality, "value", str(item.modality)) if item.modality else "TEXT"
+            counts[name] = counts.get(name, 0) + (item.token_count or 0)
+        return counts
+
+    return {
+        "prompt": usage.prompt_token_count or 0,
+        "response": usage.candidates_token_count or 0,
+        "thoughts": usage.thoughts_token_count or 0,
+        "tool_use_prompt": usage.tool_use_prompt_token_count or 0,
+        "prompt_by_modality": by_modality(usage.prompt_tokens_details),
+        "response_by_modality": by_modality(usage.candidates_tokens_details),
+    }

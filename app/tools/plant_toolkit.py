@@ -1,3 +1,9 @@
+"""Tools the floor agent may call. Thin wrappers: every decision is made by ActionDesk and policy.
+
+No `from __future__ import annotations` here: ADK reads these signatures to build the tool schema
+the model sees, and needs real types.
+"""
+
 import asyncio
 from collections.abc import Awaitable, Callable
 
@@ -10,6 +16,7 @@ from app.incidents.desk import IncidentDesk, MachineUnclear
 from app.models.actions import Action, ActionKind, ActionStatus
 from app.models.incidents import IncidentStatus
 from app.policy.consent import ConsentTracker
+from app.policy.heard import defect_was_said
 
 
 def _session_id(tool_context: ToolContext | None) -> str | None:
@@ -37,7 +44,11 @@ class PlantToolkit:
         consent: ConsentTracker,
         incidents: IncidentDesk | None = None,
         before_work: Callable[[str], Awaitable[dict]] | None = None,
+        heard_wait_s: float = 0.0,
     ) -> None:
+        # How long to wait for the supervisor's transcript, which can arrive just after the
+        # tool call. 0 in tests (no audio); the application sets it for live sessions.
+        self._heard_wait_s = heard_wait_s
         self._desk = desk
         self._erp = erp
         self._consent = consent
@@ -59,7 +70,7 @@ class PlantToolkit:
             self.cancel_action,
             self.undo_action,
         ]
-    
+
     async def plant_overview(self) -> dict:
         """Lists what the ERP has: machines with their status, batches with pieces per
         warehouse, and spare parts with stock. Use it to answer "what is in the ERP", to offer
@@ -87,7 +98,7 @@ class PlantToolkit:
                 for item, item_levels in zip(spares, levels, strict=True)
             },
         }
-    
+
     async def check_spare_stock(self, item: str) -> dict:
         """Checks how many of a spare part are in stock in the ERP.
 
@@ -110,7 +121,7 @@ class PlantToolkit:
             "in_stock": sum(level.actual_qty for level in levels),
             "by_warehouse": {level.warehouse: level.actual_qty for level in levels},
         }
-    
+
     async def report_rejection(
         self,
         machine: str,
@@ -129,14 +140,35 @@ class PlantToolkit:
             machine: Machine ID as spoken, e.g. "CNC-3".
             batch: Batch number, e.g. "B-217".
             quantity: Number of rejected pieces; the corrected number if it was corrected.
-            defect: The defect in the supervisor's words, e.g. "chatter marks".
+            defect: The defect exactly as the supervisor said it, e.g. "chatter marks". If
+                they did not say it, ask; FloorVox refuses a defect it did not hear.
             new_report: True only after the supervisor said these are new pieces, when
                 FloorVox reported the same machine and batch as already logged.
         """
+        if not await self._defect_heard(_session_id(tool_context), defect):
+            return {
+                "ok": False,
+                "message": f'Not drafted: the supervisor did not say "{defect}". Ask which '
+                "defect it is, wait for the answer, and use their words.",
+            }
         result = await self._desk.propose_rejection(
             _session_id(tool_context), machine, batch, quantity, defect, new_report
         )
         return self._proposal(result.ok, result.message, result.action)
+
+    async def _defect_heard(self, session_id: str, defect: str) -> bool:
+        """False only when the defect is one FloorVox can check and the supervisor's recent
+        words do not contain it. Nothing heard at all (no transcript yet) is not a refusal."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._heard_wait_s
+        while True:
+            said = self._consent.recent(session_id)
+            verdict = defect_was_said(defect, said) if said else None
+            if verdict is not False and (said or loop.time() >= deadline):
+                return True
+            if loop.time() >= deadline:
+                return verdict is not False
+            await asyncio.sleep(0.2)
 
     async def propose_hold(
         self, machine: str, batch: str, reason: str, tool_context: ToolContext
@@ -150,7 +182,7 @@ class PlantToolkit:
         """
         result = await self._desk.propose_hold(_session_id(tool_context), machine, batch, reason)
         return self._proposal(result.ok, result.message, result.action)
-    
+
     async def request_spare_part(
         self, item: str, quantity: int, reason: str, tool_context: ToolContext
     ) -> dict:

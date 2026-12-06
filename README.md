@@ -6,7 +6,6 @@
 
 *Speak once, in your own language. The plant's systems are updated, safely.*
 
-[![CI](https://github.com/<your-username>/floorvox/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/floorvox/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![Gemini](https://img.shields.io/badge/Gemini-Live%20API-4285F4)
 ![Google Cloud](https://img.shields.io/badge/Google%20Cloud-Cloud%20Run-34A853)
@@ -112,6 +111,39 @@ debug report of each run):
   previous one (`INC-DFFB2C`), with high confidence: the loop learns from its own closed incidents.
 - A voice undo answers in under 0.2 s; ERPNext finishes the cancellation in the background about
   0.5 s later.
+
+**Step 11 evaluation on the live app** (6 Dec 2026, Cloud Run in Mumbai, measured from a laptop over
+home broadband; harness: [`scripts/voice_eval.py`](scripts/voice_eval.py),
+[`scripts/loop_eval.py`](scripts/loop_eval.py)).
+
+15 recorded supervisor turns (Hinglish, Gujarati, English) replayed through `/ws/voice`, clean and
+with a factory recording ([CC0](eval/noise)) mixed in at 20, 10 and 5 dB, 60 turns in all. "Asked
+again" means FloorVox wrote nothing and asked for a field, usually a batch number it could not match
+in ERPNext. A wrong draft was only a draft: each was read back aloud for the supervisor's "nahi", and
+none was committed.
+
+| Condition | Right | Asked again | Wrong draft | No draft when it must not | Cited the SOPs | Reply p50 / p95 |
+|---|---|---|---|---|---|---|
+| Clean | 12/15 | 1 | 2 | 3/3 | 2/2 | 1.75 / 2.22 s |
+| 20 dB | 10/15 | 4 | 1 | 3/3 | 2/2 | 1.76 / 2.50 s |
+| 10 dB | 9/15 | 6 | 0 | 3/3 | 2/2 | 1.63 / 2.17 s |
+| 5 dB | 6/15 | 8 | 1 | 3/3 | 1/2 | 1.47 / 2.76 s |
+
+The reply time runs from the last spoken word to the first reply audio and includes 0.8 s of
+deliberate silence (`LIVE_VAD_SILENCE_MS`), so a supervisor can pause mid-sentence. Two of the wrong
+drafts are a defect the agent filled in when the Gujarati clip's defect was not heard. A code check
+added after this run ([`app/policy/heard.py`](app/policy/heard.py)) now refuses to draft a defect the
+supervisor did not say; re-run on clips 01, 04, 05 and 09 (clean and 20 dB), clip 04 was asked again
+instead of drafted, and no real report was blocked. The other wrong drafts are mishearings of a
+number, which the read-back is there to catch.
+
+10 complete quality loops, typed so every run says the same thing, each answered "haan" only after
+the read-back: 8 of 10 closed with a verified fix and the full chain committed (rejection, hold, fix,
+trial, release), with the spoken consent in the log for every committed step and a submitted
+ERPNext document behind every rejection, hold and release. In the first loop the harness spoke
+before the read-back arrived, and the second loop correctly asked whether it was the same report;
+both count as failures. Gemini Live cost about ₹1 per voice turn and ₹18 per closed incident
+(Gemini 3.8 Live list prices, ₹95/US$, failed loops included).
 
 **Exception handling.** The seven exception cases of the
 [problem statement](docs/problem-statement-v3.1.md) (§5: correction, missing field, ambiguous machine,
@@ -352,6 +384,8 @@ playground, with `ask`, or from the console panel.
 | Lint | `uv run ruff check .` |
 | Format | `uv run ruff format .` |
 | Deploy to Cloud Run | `bash deploy/deploy_cloud_run.sh` |
+| Voice evaluation (clips × noise levels) | `uv run python -m scripts.voice_eval --snr clean 20 10 5` |
+| Quality loop evaluation (end to end) | `uv run python -m scripts.loop_eval --loops 10` |
 
 Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) on macOS, Linux or WSL.
 

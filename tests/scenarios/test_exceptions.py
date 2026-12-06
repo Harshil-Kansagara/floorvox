@@ -42,6 +42,14 @@ class Plant:
             incidents=incidents,
         )
         self.tools = PlantToolkit(self.desk, self.erp, self.consent, incidents)
+        report = self.tools.report_rejection
+
+        async def spoken_report(machine, batch, quantity, defect, ctx, **kwargs):
+            # The supervisor's words reach FloorVox before the agent drafts from them.
+            self.consent.heard("s1", f"{machine} {batch} {quantity} piece {defect} reject")
+            return await report(machine, batch, quantity, defect, ctx, **kwargs)
+
+        self.tools.report_rejection = spoken_report
 
     async def yes(self, proposal: dict) -> dict:
         assert proposal["ok"], proposal["message"]
@@ -231,3 +239,18 @@ async def test_6b_trial_below_the_plant_minimum_or_unfinished() -> None:
 
     failed_early = await t.report_trial_result(5, 2, CTX)  # 2 bad of 5 already misses 0 allowed
     assert failed_early["ok"] and "2 of 5" in failed_early["read_back"]
+
+
+async def test_8_a_defect_the_supervisor_did_not_say_is_not_drafted() -> None:
+    """Evaluation, 6 Dec: the defect was not heard, and the agent drafted one anyway."""
+    plant = Plant()
+    plant.consent.heard("s1", "CNC-3 ma B-217 batch na vees piece ne lidhe reject thaya")
+    reply = await PlantToolkit.report_rejection(
+        plant.tools, "CNC-3", "B-217", 20, "chatter marks", CTX
+    )
+    assert not reply["ok"] and "did not say" in reply["message"]
+    assert await plant.open_drafts() == []
+
+    plant.consent.heard("s1", "taper ને લીધે")  # the supervisor answers the question
+    answered = await PlantToolkit.report_rejection(plant.tools, "CNC-3", "B-217", 20, "taper", CTX)
+    assert answered["ok"]
