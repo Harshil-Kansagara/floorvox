@@ -1,5 +1,6 @@
 import { DebugReport } from "./debug-report.js";
 import { registerServiceWorker } from "./pwa.js";
+import { bindAsk } from "./ask.js";
 
 // Action-log console. Live today: voice reply-time metrics. Actions, incidents and the shift
 // summary are filled in as those features land.
@@ -230,6 +231,7 @@ setInterval(showShift, 60000);
 refreshOutcomes();
 setInterval(refreshOutcomes, 5000);
 bindSummary();
+bindAsk();
 bindLanguageTabs();
 bindActions();
 // Incident lifecycle (the newest incident, open or just closed)

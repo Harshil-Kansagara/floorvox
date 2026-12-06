@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     agent_search_data_store: str = "floorvox-knowledge"
     agent_search_engine: str = ""  # e.g. floorvox-knowledge-app; empty = in-memory search
 
+    # Plant head's agent in Gemini Enterprise (scripts/plant_head_agent.py)
+    plant_head_agent_location: str = "asia-south1"  # Agent Runtime region
+    plant_head_agent_bucket: str = ""  
+    plant_head_agent_resource: str = "" 
+    gemini_enterprise_app_id: str = "" 
+    gemini_enterprise_location: str = "global"
+
     # Plant rules. Each plant sets its own; the defaults are the demo plant's.
     plant_reject_rate_limit: float = Field(0.05, gt=0, lt=1)  # above this, propose a hold
     plant_approval_limit_inr: float = Field(5_000.0, ge=0)  # purchases above need the plant lead

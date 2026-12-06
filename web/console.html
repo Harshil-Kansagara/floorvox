@@ -77,6 +77,9 @@
         <a href="#knowledge-card" class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant hover:bg-surface-container">
           <span class="material-symbols-outlined text-[20px]">menu_book</span>Plant knowledge (SOPs)
         </a>
+        <a href="#ask-card" class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]">support_agent</span>Ask FloorVox
+        </a>
         <span class="flex items-center gap-space-sm rounded px-space-sm py-2.5 text-body-sm text-on-surface-variant/60" aria-disabled="true">
           <span class="material-symbols-outlined text-[20px]">quick_reference</span>Shift summary
         </span>
@@ -177,6 +180,42 @@
             </div>
             <span class="material-symbols-outlined text-[28px] text-primary">inventory_2</span>
           </div>
+        </div>
+      </section>
+
+      <!-- Ask FloorVox: the plant head's agent (registered in Gemini Enterprise, deployed on Agent Runtime) -->
+      <section id="ask-card" class="mb-space-lg flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-space-sm">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[22px] text-primary">support_agent</span>
+            <span class="text-headline-md text-primary">Ask FloorVox</span>
+            <span class="text-body-sm text-on-surface-variant">· for the plant lead or owner</span>
+          </div>
+          <span id="ask-status" class="flex items-center gap-1.5 rounded-full bg-surface-container px-2.5 py-1 text-label-sm uppercase text-on-surface-variant">
+            <span id="ask-dot" class="h-2 w-2 rounded-full bg-outline"></span><span id="ask-state">Checking…</span>
+          </span>
+        </div>
+        <span class="text-body-sm text-on-surface-variant">
+          The plant head's agent from Gemini Enterprise answers from the records the floor writes: incidents, fixes tried,
+          the quality loop and the SOPs, with incident IDs and SOP sections. It is read-only: holds, releases and
+          purchases happen on the floor, with a read-back and a "haan".
+        </span>
+        <div class="flex flex-wrap gap-space-xs">
+          <button type="button" data-ask="What keeps failing on CNC-3?" class="ask-suggestion rounded-full bg-surface-container-low px-3 py-1 text-label-md text-primary hover:bg-surface-container">What keeps failing on CNC-3?</button>
+          <button type="button" data-ask="What's our first-time fix rate this week?" class="ask-suggestion rounded-full bg-surface-container-low px-3 py-1 text-label-md text-primary hover:bg-surface-container">First-time fix rate this week?</button>
+          <button type="button" data-ask="Summarise what happened this shift." class="ask-suggestion rounded-full bg-surface-container-low px-3 py-1 text-label-md text-primary hover:bg-surface-container">What happened this shift?</button>
+          <button type="button" data-ask="What does the SOP say about lockout before changing a spindle bearing?" class="ask-suggestion rounded-full bg-surface-container-low px-3 py-1 text-label-md text-primary hover:bg-surface-container">Lockout SOP for a bearing change?</button>
+        </div>
+        <form id="ask-form" class="flex gap-space-xs">
+          <input id="ask-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask about machines, defects, fixes or this shift…" class="min-h-[44px] min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-space-sm text-body-md text-on-surface focus:border-primary focus:outline-none" />
+          <button id="ask-send" type="submit" class="flex min-h-[44px] items-center gap-1 rounded-lg bg-primary px-space-md text-label-md uppercase text-on-primary disabled:opacity-60">
+            <span class="material-symbols-outlined text-[18px]">send</span>Ask
+          </button>
+        </form>
+        <div id="ask-answer" class="hidden flex-col gap-space-xs rounded-lg border-l-4 border-primary bg-surface-container-low p-space-sm">
+          <span id="ask-question" class="text-label-md text-on-surface-variant"></span>
+          <div id="ask-text" class="flex flex-col gap-1 text-body-md leading-relaxed text-on-surface"></div>
+          <span id="ask-trace" class="text-body-sm text-on-surface-variant"></span>
         </div>
       </section>
 

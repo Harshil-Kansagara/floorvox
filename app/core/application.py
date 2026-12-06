@@ -11,11 +11,13 @@ from app.actions.events import ActionEvents
 from app.actions.factory import ActionLedgerFactory
 from app.actions.ledger import ActionLedger
 from app.agents.floor_agent import FloorAgentFactory
+from app.agents.plant_head_remote import RemotePlantHeadAgent
 from app.api.actions import ActionsController
 from app.api.debug import DebugController
 from app.api.health import HealthController
 from app.api.incidents import IncidentsController
 from app.api.knowledge import KnowledgeController
+from app.api.plant_head import PlantHeadController
 from app.api.plant_rules import PlantRulesController
 from app.api.reports import ReportsController
 from app.api.voice import MetricsController, VoiceController
@@ -71,6 +73,7 @@ class FloorVoxApplication:
         incident_repository: IncidentRepository | None = None,
         cause_ranker: CauseRanker | None = None,
         shift_writer: ShiftWriter | None = None,
+        plant_head: RemotePlantHeadAgent | None = None,
     ) -> None:
         self._settings = settings
         LoggingConfigurator(settings).configure()
@@ -129,6 +132,7 @@ class FloorVoxApplication:
             PlantRulesController(settings.plant_rules),
             KnowledgeController(self.knowledge_log, self.knowledge),
             ReportsController(figures, summaries),
+            PlantHeadController(plant_head or RemotePlantHeadAgent.from_settings(settings)),
         ]
         if settings.debug_report:  # local testing only: never registered on Cloud Run
             self._controllers.append(

@@ -41,6 +41,7 @@ back and confirmed by a human before it is committed.
 | ↩️ | **Undo and audit trail** | Every action is logged with who confirmed it, and can be undone within a time window |
 | 📈 | **Quality-loop numbers** | Incidents closed, first-time fix rate, time to close and pieces contained, counted from the action log |
 | 📝 | **Bilingual shift summary** | Gujarati for the floor, English for management; Gemini writes it, code checks every number |
+| 🧑‍💼 | **Ask FloorVox (plant head's agent)** | The plant lead or owner asks in plain language; the Gemini Enterprise agent answers from the floor's records, read-only, with incident IDs |
 | 📱 | **Installable app** | A progressive web app for the supervisor's phone; plant data is never cached |
 | 🏢 | **Gemini Enterprise** | A knowledge agent that plant heads can query from the Gemini Enterprise app |
 
@@ -304,6 +305,44 @@ uv run python -m scripts.knowledge_eval
 
 The result (hit@3, hit@1, search time) is saved in `eval/results/`.
 
+### 8. Gemini Enterprise (the plant head's agent)
+
+Plant heads ask about the shop floor from the Gemini Enterprise app: "What keeps failing on
+CNC-3?", "First-time fix rate this week?", "What happened this shift?". The agent is an ADK agent
+on Agent Runtime with four read-only tools over FloorVox's own records (Firestore incidents and
+action log, Agent Search over the SOPs). It cannot change anything; writes stay on the shop floor
+with a spoken read-back and a "haan". See [ADR 0011](docs/adr/0011-plant-head-agent-in-gemini-enterprise.md).
+
+1. Create a Gemini Enterprise app in the console (Gemini Enterprise → Create app) and note its ID.
+2. Create a staging bucket and fill in `.env`:
+   ```bash
+   gcloud storage buckets create gs://$GOOGLE_CLOUD_PROJECT-agent-staging --location=asia-south1
+   # .env: PLANT_HEAD_AGENT_BUCKET=gs://...  GEMINI_ENTERPRISE_APP_ID=...
+   ```
+3. Grant the roles once (the agent reads Firestore and Agent Search; Gemini Enterprise calls it):
+   ```bash
+   uv run python -m scripts.plant_head_agent iam $(gcloud projects describe $GOOGLE_CLOUD_PROJECT --format='value(projectNumber)')
+   ```
+   and run the printed commands.
+4. Try it locally against the real data, then deploy, ask, and register:
+   ```bash
+   uv run python -m scripts.plant_head_agent try "What keeps failing on CNC-3?"
+   uv run python -m scripts.plant_head_agent deploy     # prints PLANT_HEAD_AGENT_RESOURCE
+   uv run python -m scripts.plant_head_agent ask "First-time fix rate this week?"
+   uv run python -m scripts.plant_head_agent register
+   ```
+5. Open the Gemini Enterprise app, pick **FloorVox** under Agents, and ask.
+6. To ask it from the console too (**Ask FloorVox** panel), redeploy Cloud Run with
+   `PLANT_HEAD_AGENT_RESOURCE` in `.env`; `deploy/deploy_cloud_run.sh` passes it on. The `iam`
+   step already grants the Cloud Run service account `roles/aiplatform.user` to call the agent.
+
+Running `deploy` again with `PLANT_HEAD_AGENT_RESOURCE` set updates the same agent.
+
+The Gemini Enterprise web app signs users in through the organisation's identity provider
+(Google Identity needs a Cloud Identity or Workspace organisation). A project without an
+organisation can still deploy and register the agent, and test it in the Agent Runtime
+playground, with `ask`, or from the console panel.
+
 ### Common commands
 
 | Task | Command |
@@ -340,6 +379,11 @@ Shortcuts for all of these are in the `Makefile` (`make run`, `make test`, …) 
 | `PLANT_APPROVAL_LIMIT_INR` | Purchases above this need the plant lead | `5000` |
 | `PLANT_UNDO_WINDOW_S` | Seconds a committed action can be undone | `120` |
 | `PLANT_MIN_TRIAL_PIECES` | Smallest trial that can verify a fix (SOP-QA-11 §2) | `10` |
+| `PLANT_HEAD_AGENT_LOCATION` | Agent Runtime region for the plant head's agent | `asia-south1` |
+| `PLANT_HEAD_AGENT_BUCKET` | Staging bucket for its deploy | — |
+| `PLANT_HEAD_AGENT_RESOURCE` | The deployed agent (printed by `deploy`) | — |
+| `GEMINI_ENTERPRISE_APP_ID` | The Gemini Enterprise app it is registered in | — |
+| `GEMINI_ENTERPRISE_LOCATION` | That app's location: `global`, `us` or `eu` | `global` |
 | `PLANT_TIMEZONE` | The plant's time zone (IANA name), for spoken times and shift boundaries | `Asia/Kolkata` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `APP_ENV` | `local`, `test` or `cloud` | `local` |
@@ -363,7 +407,7 @@ floorvox/
 │   ├── main.py           # Entry point (`uv run floorvox`)
 │   ├── core/             # Settings, application factory, logging, clients
 │   ├── api/              # HTTP and WebSocket controllers
-│   ├── agents/           # ADK agents and their prompts (Markdown)
+│   ├── agents/           # ADK agents (floor, plant head) and their prompts (Markdown)
 │   ├── voice/            # Live session bridge, turn-taking config, latency measurement
 │   ├── tools/            # Functions the agents may call (thin wrappers over services)
 │   ├── actions/          # ActionDesk: propose, confirm, undo; the action log (Firestore)

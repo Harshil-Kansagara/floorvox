@@ -29,6 +29,9 @@ build-backend = "hatchling.build"
 packages = ["app"]
 
 [dependency-groups]
+deploy = [
+    "google-cloud-aiplatform[adk,agent-engines]>=2.11.0",
+]
 dev = [
     "httpx>=0.29.0",
     "pillow>=13.0.0",
@@ -38,6 +41,9 @@ dev = [
     "ruff>=0.17.6",
     "websockets>=15.0.1",
 ]
+
+[tool.uv]
+default-groups = ["dev", "deploy"]
 
 [tool.ruff]
 line-length = 100

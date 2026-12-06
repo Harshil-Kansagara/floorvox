@@ -1,7 +1,7 @@
 // FloorVox service worker: makes the app installable and opens it fast on a weak shop-floor
 // network. It caches only the app shell. Nothing from /api/ or the voice socket is cached or
 // replayed: plant data and decisions always come live from the server.
-const VERSION = "floorvox-v1";
+const VERSION = "floorvox-v2";
 const SHELL = [
   "/",
   "/index.html",
@@ -9,6 +9,7 @@ const SHELL = [
   "/manifest.webmanifest",
   "/static/css/app.css",
   "/static/js/app.js",
+  "/static/js/ask.js",
   "/static/js/console.js",
   "/static/js/action-card.js",
   "/static/js/audio-capture-worklet.js",
